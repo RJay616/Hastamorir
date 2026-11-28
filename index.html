@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#5b7cfa">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="拾词">
+  <meta name="description" content="听到就记，忘了再练 —— 最小摩擦的生词收集与间隔复习工具">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <title>拾词 · 听到就记，忘了再练</title>
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- 顶部栏 -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">拾</span>
+        <div class="brand-text">
+          <h1>拾词</h1>
+          <p>听到就记，忘了再练</p>
+        </div>
+      </div>
+      <button id="btnSettings" class="icon-btn" aria-label="设置" title="设置">⚙️</button>
+    </header>
+
+    <!-- 统计条 -->
+    <section class="stats" id="statsBar" aria-label="学习统计">
+      <div class="stat-item">
+        <span class="stat-value" id="statDue">0</span>
+        <span class="stat-label">待复习</span>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat-item">
+        <span class="stat-value" id="statNewToday">0</span>
+        <span class="stat-label">今日新词</span>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat-item">
+        <span class="stat-value" id="statLimit">∞</span>
+        <span class="stat-label">每日上限</span>
+      </div>
+    </section>
+
+    <!-- 主内容区 -->
+    <main class="main" id="main">
+      <!-- 待学习视图 -->
+      <section class="view active" id="viewPending" data-view="pending">
+        <div class="view-head">
+          <h2>🆕 待学习</h2>
+          <div class="view-actions">
+            <input type="search" id="searchPending" class="search-input" placeholder="搜索单词或释义…" aria-label="搜索">
+            <select id="filterPending" class="filter-select" aria-label="筛选">
+              <option value="all">全部</option>
+              <option value="due">已到期</option>
+              <option value="new">新词</option>
+              <option value="learning">学习中</option>
+            </select>
+          </div>
+        </div>
+        <div class="batch-bar" id="batchBar" hidden>
+          <span id="batchCount">已选 0 项</span>
+          <button id="btnBatchMastered" class="btn btn-sm">标记已记住</button>
+          <button id="btnBatchDelete" class="btn btn-sm btn-danger">删除</button>
+          <button id="btnBatchCancel" class="btn btn-sm btn-ghost">取消</button>
+        </div>
+        <div class="card-list" id="pendingList"></div>
+      </section>
+
+      <!-- 复习视图 -->
+      <section class="view" id="viewReview" data-view="review">
+        <div class="view-head">
+          <h2>📖 学习 / 复习</h2>
+          <span class="queue-info" id="queueInfo">准备中…</span>
+        </div>
+        <div class="review-stage" id="reviewStage">
+          <div class="review-card" id="reviewCard">
+            <div class="card-face card-front" id="cardFront">
+              <span class="level-badge" id="reviewLevel">Lv.0</span>
+              <button class="speak-btn" id="btnSpeakReview" aria-label="朗读">🔊</button>
+              <p class="card-main" id="reviewFront"></p>
+              <p class="card-hint">点击卡片翻面查看含义</p>
+            </div>
+            <div class="card-face card-back" id="cardBack" hidden>
+              <p class="card-meaning" id="reviewBack"></p>
+              <p class="card-context" id="reviewContext" hidden></p>
+              <button class="btn btn-outline" id="btnFlipBack">收起答案</button>
+            </div>
+          </div>
+          <div class="review-controls" id="reviewControls" hidden>
+            <button class="feedback-btn again" data-grade="again">
+              <span class="fb-icon">↻</span>
+              <span class="fb-label">忘记</span>
+              <span class="fb-time" id="timeAgain">10 分钟后</span>
+            </button>
+            <button class="feedback-btn good" data-grade="good">
+              <span class="fb-icon">✓</span>
+              <span class="fb-label">一般</span>
+              <span class="fb-time" id="timeGood">1 天后</span>
+            </button>
+            <button class="feedback-btn easy" data-grade="easy" id="btnEasy">
+              <span class="fb-icon">★</span>
+              <span class="fb-label">简单</span>
+              <span class="fb-time" id="timeEasy">3 天后</span>
+            </button>
+          </div>
+          <p class="newbie-tip" id="newbieTip" hidden>新词首次学习仅提供「忘记 / 一般」两档</p>
+        </div>
+        <div class="empty-state" id="reviewEmpty" hidden>
+          <div class="empty-emoji">🎉</div>
+          <h3>今天的复习完成啦</h3>
+          <p id="reviewEmptyDesc">暂时没有到期卡片，去添加几个新词吧。</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary" id="btnContinueStudy">继续学习（不受推荐限制）</button>
+            <button class="btn btn-outline" id="btnAddFromEmpty">添加新词</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 已记住视图 -->
+      <section class="view" id="viewMastered" data-view="mastered">
+        <div class="view-head">
+          <h2>✅ 已记住</h2>
+          <input type="search" id="searchMastered" class="search-input" placeholder="搜索…" aria-label="搜索已记住的卡片">
+        </div>
+        <div class="card-list" id="masteredList"></div>
+      </section>
+    </main>
+
+    <!-- 底部导航 -->
+    <nav class="bottom-nav" aria-label="主导航">
+      <button class="nav-item active" data-target="pending">
+        <span class="nav-icon">🆕</span><span>待学习</span>
+      </button>
+      <button class="nav-item" data-target="review">
+        <span class="nav-icon">📖</span><span>学习</span>
+        <span class="nav-badge" id="navBadge" hidden>0</span>
+      </button>
+      <button class="nav-item" data-target="mastered">
+        <span class="nav-icon">✅</span><span>已记住</span>
+      </button>
+    </nav>
+
+    <!-- 添加按钮 -->
+    <button class="fab" id="btnAdd" aria-label="添加新词">＋</button>
+
+    <!-- 添加/编辑弹窗 -->
+    <div class="modal" id="modalEditor" hidden>
+      <div class="modal-mask" data-close></div>
+      <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
+        <div class="modal-head">
+          <h3 id="editorTitle">添加新词</h3>
+          <button class="icon-btn" data-close aria-label="关闭">✕</button>
+        </div>
+        <form id="editorForm" class="editor-form">
+          <label>
+            <span>单词 / 句子 <b>*</b></span>
+            <textarea id="fieldFront" rows="2" required placeholder="例如：serendipity / It's not rocket science."></textarea>
+          </label>
+          <label>
+            <span>含义 / 解释 <b>*</b></span>
+            <textarea id="fieldBack" rows="3" required placeholder="例如：意外发现美好事物的运气"></textarea>
+          </label>
+          <label>
+            <span>语境 / 出处 <em>（可选）</em></span>
+            <textarea id="fieldContext" rows="2" placeholder="在哪里听到的？原句是什么？"></textarea>
+          </label>
+          <div class="paste-hint" id="pasteHint" hidden>
+            <span>检测到「词 + 释义」格式，</span>
+            <button type="button" class="link-btn" id="btnApplyPaste">一键拆分填入</button>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-outline" data-close>取消</button>
+            <button type="submit" class="btn btn-primary" id="btnSaveCard">保存</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 设置弹窗 -->
+    <div class="modal" id="modalSettings" hidden>
+      <div class="modal-mask" data-close></div>
+      <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <div class="modal-head">
+          <h3 id="settingsTitle">设置</h3>
+          <button class="icon-btn" data-close aria-label="关闭">✕</button>
+        </div>
+        <div class="settings-body">
+          <label class="setting-row">
+            <div>
+              <strong>每日新词上限</strong>
+              <small>0 = 学习库里所有新词</small>
+            </div>
+            <input type="number" id="settingLimit" min="0" max="9999" value="0" class="setting-input">
+          </label>
+          <label class="setting-row">
+            <div>
+              <strong>自动发音</strong>
+              <small>翻面时自动朗读</small>
+            </div>
+            <input type="checkbox" id="settingAutoSpeak" class="switch">
+          </label>
+          <div class="setting-row setting-column">
+            <div>
+              <strong>发音声音</strong>
+              <small>使用手机系统提供的语音库</small>
+            </div>
+            <select id="settingVoice" class="setting-select"></select>
+          </div>
+          <div class="setting-row setting-column">
+            <div>
+              <strong>数据备份</strong>
+              <small>导出 JSON 文件，可在另一台手机恢复</small>
+            </div>
+            <div class="backup-actions">
+              <button class="btn btn-outline" id="btnExport">📤 导出备份</button>
+              <button class="btn btn-outline" id="btnImport">📥 恢复数据</button>
+              <input type="file" id="fileImport" accept="application/json,.json" hidden>
+            </div>
+          </div>
+          <p class="backup-note" id="backupNote"></p>
+          <div class="setting-row setting-column">
+            <div>
+              <strong>危险操作</strong>
+              <small>清空后将无法恢复，请先导出备份</small>
+            </div>
+            <button class="btn btn-danger btn-outline" id="btnClearAll">清空全部数据</button>
+          </div>
+          <p class="version-note">拾词 v1.0 · 数据仅保存在本机浏览器</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 通用确认弹窗 -->
+    <div class="modal" id="modalConfirm" hidden>
+      <div class="modal-mask" data-close></div>
+      <div class="modal-panel confirm-panel" role="alertdialog" aria-modal="true">
+        <h3 id="confirmTitle">确认操作</h3>
+        <p id="confirmMessage"></p>
+        <div class="form-actions">
+          <button class="btn btn-outline" data-close>取消</button>
+          <button class="btn btn-primary" id="btnConfirmOk">确定</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast" hidden></div>
+
+    <!-- 应用脚本（普通 script，兼容 file:// 与 GitHub Pages） -->
+    <script src="js/storage.js"></script>
+    <script src="js/review.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/app.js"></script>
+  </div>
+</body>
+</html>
