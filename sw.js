@@ -1,13 +1,13 @@
 /* 拾词 Service Worker —— 离线可用 + 静态资源缓存 */
-const CACHE_NAME = 'shici-v1.0.0';
+const CACHE_NAME = 'shici-v1.1.0';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './css/style.css',
-  './js/storage.js',
-  './js/review.js',
-  './js/ui.js',
-  './js/app.js',
+  './style.css',
+  './storage.js',
+  './review.js',
+  './ui.js',
+  './app.js',
   './manifest.json',
   './icon.svg',
   './icon-192.png',

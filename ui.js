@@ -4,7 +4,7 @@ window.ShiciUI = (function () {
 
   const $ = (id) => document.getElementById(id);
   const R = window.ShiciReview;
-  let H = {};          // 事件回调
+  let H = {};
   let confirmCb = null;
   let voices = [];
   let selected = new Set();
@@ -15,22 +15,15 @@ window.ShiciUI = (function () {
     }[c]));
   }
 
-  function toast(msg, type) {
+  function toast(msg) {
     const el = $('toast');
-    el.textContent = msg;
-    el.className = 'toast' + (type ? ' toast-' + type : '');
-    el.hidden = false;
+    el.textContent = msg; el.hidden = false;
     clearTimeout(toast._t);
     toast._t = setTimeout(() => { el.hidden = true; }, 2600);
   }
 
-  function closeModal(id) {
-    $(id).hidden = true;
-  }
-
-  function openModal(id) {
-    $(id).hidden = false;
-  }
+  function closeModal(id) { $(id).hidden = true; }
+  function openModal(id) { $(id).hidden = false; }
 
   function confirm(title, message, onOk) {
     $('confirmTitle').textContent = title;
@@ -39,20 +32,34 @@ window.ShiciUI = (function () {
     openModal('modalConfirm');
   }
 
-  function switchView(name) {
-    document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.dataset.view === name));
-    document.querySelectorAll('.nav-item').forEach((n) => n.classList.toggle('active', n.dataset.target === name));
+  function switchPage(name) {
+    document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === 'page-' + name));
+    document.querySelectorAll('.nav-item').forEach((n) => n.classList.toggle('active', n.dataset.go === name));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function updateStats(queue, cards) {
-    $('statDue').textContent = queue ? queue.count : 0;
-    $('statNewToday').textContent = queue ? queue.todayNewCount : 0;
-    $('statLimit').textContent = queue && queue.limit > 0 ? queue.limit : '∞';
+  function updateStats(state) {
+    const q = state.queue, cards = state.cards;
+    const mastered = cards.filter((c) => R.isMastered(c)).length;
+    $('statDue').textContent = q ? q.count : 0;
+    $('statNewToday').textContent = q ? q.todayNewCount : 0;
+    $('statMastered').textContent = mastered;
+    $('tabPendingCount').textContent = cards.length - mastered;
+    $('tabMasteredCount').textContent = mastered;
     const badge = $('navBadge');
-    const count = queue ? queue.count : 0;
+    const count = q ? q.count : 0;
     badge.textContent = count > 99 ? '99+' : count;
     badge.hidden = count === 0;
+    const reviewSub = $('quickReviewSub');
+    if (reviewSub) reviewSub.textContent = count > 0 ? '有 ' + count + ' 张待学' : '暂无到期卡片';
+    const heroTitle = $('heroTitle'), heroDesc = $('heroDesc');
+    if (q && q.count > 0) {
+      heroTitle.textContent = '有 ' + q.count + ' 张卡片等你复习。';
+      heroDesc.textContent = '先翻面回忆，再按熟练程度安排下次复习。';
+    } else {
+      heroTitle.textContent = '让每个生词都记住。';
+      heroDesc.textContent = '随手收集词句，用间隔复习把它们记住。';
+    }
   }
 
   function statusText(c) {
@@ -62,18 +69,15 @@ window.ShiciUI = (function () {
     return R.formatDate(c.nextReview) + '复习';
   }
 
-  function cardItemHTML(c, opts) {
-    opts = opts || {};
+  function cardItemHTML(c) {
     const due = R.isDue(c);
-    const statusClass = due ? 'due' : '';
-    const checked = selected.has(c.id) ? 'checked' : '';
     return '' +
       '<article class="card-item" data-id="' + esc(c.id) + '">' +
-        '<label class="card-check" aria-label="选择"><input type="checkbox" class="js-check" ' + checked + '></label>' +
+        '<label class="card-check"><input type="checkbox" class="js-check"></label>' +
         '<div class="card-body">' +
           '<div class="card-top">' +
             '<span class="card-level ' + (c.level === 5 ? 'mastered' : 'lv' + c.level) + '">' + R.levelName(c.level) + '</span>' +
-            '<span class="card-status ' + statusClass + '">' + statusText(c) + '</span>' +
+            '<span class="card-status ' + (due ? 'due' : '') + '">' + statusText(c) + '</span>' +
           '</div>' +
           '<h3 class="card-front">' + esc(c.front) + '</h3>' +
           '<p class="card-back">' + esc(c.back) + '</p>' +
@@ -81,16 +85,16 @@ window.ShiciUI = (function () {
           '<div class="card-meta">' +
             '<span class="meta-time">' + (R.isNew(c) ? '尚未学习' : '下次：' + R.formatDate(c.nextReview)) + '</span>' +
             '<div class="meta-actions">' +
-              '<button class="mini-btn js-speak" title="朗读" aria-label="朗读">🔊</button>' +
-              '<button class="mini-btn js-edit" title="编辑" aria-label="编辑">✎</button>' +
-              '<button class="mini-btn js-del" title="删除" aria-label="删除">🗑</button>' +
+              '<button class="mini-btn js-speak" title="朗读">🔊</button>' +
+              '<button class="mini-btn js-edit" title="编辑">✎</button>' +
+              '<button class="mini-btn js-del" title="删除">🗑</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
       '</article>';
   }
 
-  function bindListEvents(container) {
+  function bindList(container) {
     container.querySelectorAll('.card-item').forEach((item) => {
       const id = item.dataset.id;
       const check = item.querySelector('.js-check');
@@ -107,43 +111,37 @@ window.ShiciUI = (function () {
     });
   }
 
-  function renderPendingList(cards) {
-    const list = $('pendingList');
+  function renderWords(cards, emptyText) {
+    const list = $('wordList');
     if (!cards.length) {
-      list.innerHTML = '<div class="empty-state small"><div class="empty-emoji">📭</div><h3>这里空空的</h3><p>点右下角 ＋ 添加第一个生词吧</p></div>';
+      list.innerHTML = '<div class="list-empty">' + esc(emptyText || '还没有卡片') + '</div>';
       return;
     }
     list.innerHTML = cards.map((c) => cardItemHTML(c)).join('');
-    bindListEvents(list);
+    bindList(list);
   }
 
-  function renderMasteredList(cards) {
-    const list = $('masteredList');
+  function renderRecent(cards) {
+    const list = $('recentList');
     if (!cards.length) {
-      list.innerHTML = '<div class="empty-state small"><div class="empty-emoji">🌱</div><h3>还没有已记住的词</h3><p>坚持复习，Lv.5 的卡片会自动来到这里</p></div>';
+      list.innerHTML = '<div class="list-empty">还没有生词，点上面「添加新词」开始收集吧</div>';
       return;
     }
-    list.innerHTML = cards.map((c) => cardItemHTML(c)).join('');
-    bindListEvents(list);
+    list.innerHTML = cards.slice(0, 3).map((c) => cardItemHTML(c)).join('');
+    bindList(list);
+    list.querySelectorAll('.card-check').forEach((el) => { el.hidden = true; });
   }
 
   function updateBatchBar() {
-    const bar = $('batchBar');
-    bar.hidden = selected.size === 0;
+    $('batchBar').hidden = selected.size === 0;
     $('batchCount').textContent = '已选 ' + selected.size + ' 项';
   }
-
-  function clearSelection() {
-    selected.clear();
-    updateBatchBar();
-  }
-
+  function clearSelection() { selected.clear(); updateBatchBar(); }
   function getSelected() { return Array.from(selected); }
 
   function setCard(card, queueInfo, isNew) {
     $('reviewCard').classList.remove('flipped');
-    $('cardFront').hidden = false;
-    $('cardBack').hidden = true;
+    $('cardFront').hidden = false; $('cardBack').hidden = true;
     $('reviewControls').hidden = true;
     $('newbieTip').hidden = !isNew;
     $('reviewFront').textContent = card.front;
@@ -152,7 +150,7 @@ window.ShiciUI = (function () {
     const ctx = $('reviewContext');
     if (card.context) { ctx.textContent = '📎 ' + card.context; ctx.hidden = false; }
     else ctx.hidden = true;
-    $('queueInfo').textContent = queueInfo || '';
+    $('studySub').textContent = queueInfo || '先回忆，再翻面核对。';
     const preview = R.previewNext(card);
     $('timeAgain').textContent = preview.again;
     $('timeGood').textContent = preview.good;
@@ -163,15 +161,12 @@ window.ShiciUI = (function () {
   }
 
   function flipCard(autoSpeak, voiceURI) {
-    const front = $('cardFront');
-    const back = $('cardBack');
+    const front = $('cardFront'), back = $('cardBack');
     if (front.hidden) {
       front.hidden = false; back.hidden = true;
-      $('reviewCard').classList.remove('flipped');
       $('reviewControls').hidden = true;
     } else {
       front.hidden = true; back.hidden = false;
-      $('reviewCard').classList.add('flipped');
       $('reviewControls').hidden = false;
       if (autoSpeak) {
         const card = H.getCurrentCard && H.getCurrentCard();
@@ -179,14 +174,15 @@ window.ShiciUI = (function () {
       }
     }
   }
-
   function isFlipped() { return !$('cardBack').hidden; }
 
-  function showReviewEmpty(desc, showContinue) {
+  function showReviewEmpty(title, desc, showContinue, continueText) {
     $('reviewStage').hidden = true;
     $('reviewEmpty').hidden = false;
+    $('reviewEmptyTitle').textContent = title || '今天的复习完成啦';
     $('reviewEmptyDesc').textContent = desc || '暂时没有到期卡片，去添加几个新词吧。';
     $('btnContinueStudy').hidden = !showContinue;
+    if (continueText) $('btnContinueStudy').textContent = continueText;
   }
 
   function openEditor(card) {
@@ -198,7 +194,6 @@ window.ShiciUI = (function () {
     openModal('modalEditor');
     setTimeout(() => $('fieldFront').focus(), 100);
   }
-
   function getEditorValues() {
     return {
       front: $('fieldFront').value.trim(),
@@ -206,8 +201,9 @@ window.ShiciUI = (function () {
       context: $('fieldContext').value.trim()
     };
   }
+  function openLimit(value) { $('limitInput').value = value || 0; openModal('modalLimit'); }
 
-  /* ---------- 语音合成 ---------- */
+  /* ---------- 语音 ---------- */
   function loadVoices() {
     if (!('speechSynthesis' in window)) return;
     voices = window.speechSynthesis.getVoices() || [];
@@ -215,26 +211,21 @@ window.ShiciUI = (function () {
     const current = select.value;
     const zh = voices.filter((v) => /^zh/i.test(v.lang));
     const others = voices.filter((v) => !/^zh/i.test(v.lang));
-    const ordered = zh.concat(others);
-    select.innerHTML = '<option value="">系统默认</option>' + ordered.map((v) =>
+    select.innerHTML = '<option value="">系统默认</option>' + zh.concat(others).map((v) =>
       '<option value="' + esc(v.voiceURI) + '">' + esc(v.name) + ' (' + esc(v.lang) + ')</option>'
     ).join('');
     if (current) select.value = current;
   }
-
   function speak(text, voiceURI) {
     if (!('speechSynthesis' in window)) { toast('当前浏览器不支持语音朗读'); return; }
     try {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       const voice = voices.find((v) => v.voiceURI === voiceURI);
-      if (voice) { u.voice = voice; u.lang = voice.lang; }
-      else u.lang = 'zh-CN';
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'zh-CN';
       u.rate = 0.92;
       window.speechSynthesis.speak(u);
-    } catch (e) {
-      toast('朗读失败：' + e.message);
-    }
+    } catch (e) { toast('朗读失败：' + e.message); }
   }
 
   function fillSettings(s) {
@@ -246,30 +237,41 @@ window.ShiciUI = (function () {
       ? '上次备份：' + new Date(s.lastBackupAt).toLocaleString('zh-CN')
       : '尚未备份过，建议现在导出一份。';
   }
+  function setTheme(theme) { document.body.classList.toggle('dark', theme === 'dark'); }
 
-  function setTheme(theme) {
-    document.body.classList.toggle('dark', theme === 'dark');
-  }
-
-  /* ---------- 事件绑定 ---------- */
+  /* ---------- 事件 ---------- */
   function init(handlers) {
     H = handlers || {};
 
     document.querySelectorAll('[data-close]').forEach((el) => {
       el.addEventListener('click', () => closeModal(el.closest('.modal').id));
     });
-
     $('btnConfirmOk').addEventListener('click', () => {
       closeModal('modalConfirm');
       if (confirmCb) { const cb = confirmCb; confirmCb = null; cb(); }
     });
 
-    document.querySelectorAll('.nav-item').forEach((btn) => {
-      btn.addEventListener('click', () => H.onNav && H.onNav(btn.dataset.target));
+    document.querySelectorAll('[data-go]').forEach((el) => {
+      el.addEventListener('click', () => H.onNav && H.onNav(el.dataset.go));
     });
 
-    $('btnAdd').addEventListener('click', () => { clearSelection(); openEditor(null); });
+    $('heroStartBtn').addEventListener('click', () => H.onNav && H.onNav('study'));
+    $('quickAdd').addEventListener('click', () => { clearSelection(); openEditor(null); });
+    $('quickReview').addEventListener('click', () => H.onNav && H.onNav('study'));
+    $('addWordBtn').addEventListener('click', () => { clearSelection(); openEditor(null); });
     $('btnAddFromEmpty').addEventListener('click', () => openEditor(null));
+    $('helpBtn').addEventListener('click', () => openModal('modalHelp'));
+    $('studyLimitBtn').addEventListener('click', () => {
+      const s = H.getSettings && H.getSettings();
+      openLimit(s ? s.dailyLimit : 0);
+    });
+    $('limitMinus').addEventListener('click', () => { $('limitInput').value = Math.max(0, (parseInt($('limitInput').value, 10) || 0) - 5); });
+    $('limitPlus').addEventListener('click', () => { $('limitInput').value = (parseInt($('limitInput').value, 10) || 0) + 5; });
+    $('btnSaveLimit').addEventListener('click', () => {
+      const v = Math.max(0, parseInt($('limitInput').value, 10) || 0);
+      closeModal('modalLimit');
+      H.onSettingChange && H.onSettingChange('dailyLimit', v);
+    });
 
     $('editorForm').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -278,16 +280,13 @@ window.ShiciUI = (function () {
       H.onSubmit && H.onSubmit(v);
     });
 
-    // 粘贴即识别（简化版）：形如 "word：释义" / "word - 释义"
     function detectPaste() {
       const val = $('fieldFront').value;
       const m = val.match(/^(.{1,80}?)[\s]*[:：\-\—–]\s*(.{1,200})$/);
       if (m && /[\u4e00-\u9fa5]/.test(m[2]) && !$('fieldBack').value.trim()) {
         $('pasteHint').hidden = false;
         detectPaste.parts = [m[1].trim(), m[2].trim()];
-      } else {
-        $('pasteHint').hidden = true;
-      }
+      } else { $('pasteHint').hidden = true; }
     }
     $('fieldFront').addEventListener('input', detectPaste);
     $('btnApplyPaste').addEventListener('click', () => {
@@ -300,10 +299,15 @@ window.ShiciUI = (function () {
 
     $('btnBatchDelete').addEventListener('click', () => H.onBatchDelete && H.onBatchDelete(getSelected()));
     $('btnBatchMastered').addEventListener('click', () => H.onBatchMastered && H.onBatchMastered(getSelected()));
-    $('btnBatchCancel').addEventListener('click', () => { clearSelection(); renderPendingList(H.getPending && H.getPending()); });
-    $('searchPending').addEventListener('input', (e) => H.onSearchPending && H.onSearchPending(e.target.value));
-    $('filterPending').addEventListener('change', (e) => H.onFilterPending && H.onFilterPending(e.target.value));
-    $('searchMastered').addEventListener('input', (e) => H.onSearchMastered && H.onSearchMastered(e.target.value));
+    $('btnBatchCancel').addEventListener('click', () => { clearSelection(); H.onRefreshList && H.onRefreshList(); });
+    $('searchWords').addEventListener('input', (e) => H.onSearch && H.onSearch(e.target.value));
+    $('filterWords').addEventListener('change', (e) => H.onFilter && H.onFilter(e.target.value));
+    document.querySelectorAll('.tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab));
+        H.onTab && H.onTab(tab.dataset.tab);
+      });
+    });
 
     $('cardFront').addEventListener('click', () => { if (H.onFlip) H.onFlip(); });
     $('btnFlipBack').addEventListener('click', () => flipCard(false));
@@ -317,10 +321,6 @@ window.ShiciUI = (function () {
     });
     $('btnContinueStudy').addEventListener('click', () => H.onContinue && H.onContinue());
 
-    $('btnSettings').addEventListener('click', () => {
-      if (H.onSettingsOpen) H.onSettingsOpen();
-      openModal('modalSettings');
-    });
     $('settingLimit').addEventListener('change', (e) => H.onSettingChange && H.onSettingChange('dailyLimit', Math.max(0, parseInt(e.target.value, 10) || 0)));
     $('settingAutoSpeak').addEventListener('change', (e) => H.onSettingChange && H.onSettingChange('autoSpeak', e.target.checked));
     $('settingVoice').addEventListener('change', (e) => {
@@ -341,12 +341,11 @@ window.ShiciUI = (function () {
       window.speechSynthesis.onvoiceschanged = loadVoices;
     }
 
-    // 键盘快捷键（桌面端）
     document.addEventListener('keydown', (e) => {
-      if (!$('modalEditor').hidden || !$('modalSettings').hidden || !$('modalConfirm').hidden) return;
+      if (document.querySelector('.modal:not([hidden])')) return;
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-      if (document.querySelector('#viewReview.active') && !$('reviewStage').hidden) {
-        if (e.code === 'Space') { e.preventDefault(); if (!isFlipped()) { flipCard(H.getSettings && H.getSettings().autoSpeak, H.getSettings && H.getSettings().voiceURI); } }
+      if ($('page-study').classList.contains('active') && !$('reviewStage').hidden) {
+        if (e.code === 'Space') { e.preventDefault(); if (!isFlipped()) flipCard(H.getSettings && H.getSettings().autoSpeak, H.getSettings && H.getSettings().voiceURI); }
         if (isFlipped() && ['1', '2', '3'].includes(e.key)) {
           H.onFeedback && H.onFeedback({ '1': 'again', '2': 'good', '3': 'easy' }[e.key]);
         }
@@ -355,9 +354,9 @@ window.ShiciUI = (function () {
   }
 
   return {
-    init, $, toast, closeModal, openModal, confirm, switchView, updateStats,
-    renderPendingList, renderMasteredList, updateBatchBar, clearSelection,
-    setCard, flipCard, isFlipped, showReviewEmpty, openEditor, getEditorValues,
+    init, $, toast, closeModal, openModal, confirm, switchPage, updateStats,
+    renderWords, renderRecent, updateBatchBar, clearSelection,
+    setCard, flipCard, isFlipped, showReviewEmpty, openEditor, openLimit, getEditorValues,
     loadVoices, speak, fillSettings, setTheme, esc
   };
 })();
