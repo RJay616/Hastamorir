@@ -110,6 +110,7 @@ html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
 .card-back { margin: 0; font-size: 13px; color: var(--text-2); word-break: break-word;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .card-context { margin: 5px 0 0; font-size: 11px; color: var(--text-3); }
+.card-extra { margin: 4px 0 0; font-size: 11px; color: var(--accent); word-break: break-word; }
 .card-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 7px; }
 .meta-time { font-size: 10px; color: var(--text-3); }
 .meta-actions { display: flex; gap: 2px; }
@@ -128,15 +129,20 @@ html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
 .speak-btn { position: absolute; right: 16px; top: 16px; width: 36px; height: 36px; border-radius: 50%;
   border: 1px solid var(--border); background: var(--bg); font-size: 16px; cursor: pointer; }
 .card-main { font-size: 26px; font-weight: 700; line-height: 1.4; margin: 0; word-break: break-word; }
-.card-hint { margin: 24px 0 0; font-size: 12px; color: var(--text-3); }
+.card-hint { margin: 20px 0 0; font-size: 12px; color: var(--text-3); }
 .card-label { font-size: 11px; color: var(--text-3); margin: 0 0 8px; }
 .card-meaning { font-size: 19px; line-height: 1.6; margin: 0; word-break: break-word; }
-.card-context { font-size: 13px; color: var(--text-2); margin: 16px 0 0; }
-.card-back .btn { margin-top: 20px; }
-.review-controls { display: flex; gap: 8px; margin-top: 14px; }
-.feedback-btn { flex: 1; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+.card-extra { font-size: 13px; color: var(--accent); margin: 12px 0 0; word-break: break-word; }
+.card-context { font-size: 13px; color: var(--text-2); margin: 12px 0 0; word-break: break-word; }
+.card-back .btn { margin-top: 4px; }
+.back-actions { display: flex; gap: 8px; margin-top: 20px; }
+.back-actions .btn { flex: 1; margin-top: 0; }
+/* 三档反馈按钮内置在词句卡片正面 */
+.front-feedback { display: flex; gap: 8px; margin-top: 22px; }
+.feedback-btn { flex: 1; border: 1px solid var(--border); border-radius: 12px; background: var(--bg);
   padding: 11px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  cursor: pointer; color: var(--text); font-family: inherit; box-shadow: var(--shadow); }
+  cursor: pointer; color: var(--text); font-family: inherit; }
+.feedback-btn:hover { border-color: var(--accent); }
 .feedback-btn:active { transform: scale(.96); }
 .fb-icon { font-size: 19px; line-height: 1; }
 .fb-label { font-size: 14px; font-weight: 700; }
@@ -144,6 +150,7 @@ html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
 .feedback-btn.again .fb-icon { color: var(--danger); }
 .feedback-btn.good .fb-icon { color: var(--accent); }
 .feedback-btn.easy .fb-icon { color: var(--success); }
+.review-card.flipped { animation: flipIn .28s ease; }
 .newbie-tip { text-align: center; font-size: 11px; color: var(--warn); margin-top: 10px; }
 .empty-state { text-align: center; padding: 50px 18px; color: var(--text-2); }
 .empty-state h3 { margin: 10px 0 6px; color: var(--text); font-size: 17px; }
@@ -231,6 +238,23 @@ body.dark .voice-hint { color: #f5c97a; background: #3a2f18; border-color: #6b54
 .form-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
 .form-actions .btn { min-width: 84px; }
 .paste-hint { font-size: 12px; color: var(--text-2); background: var(--accent-soft); padding: 8px 10px; border-radius: 9px; margin-bottom: 12px; }
+
+/* 批量导入弹窗 */
+.import-body { padding: 4px 0; }
+.import-tip { font-size: 12px; color: var(--text-2); line-height: 1.6; margin: 0 0 14px; }
+.import-tip b { color: var(--accent); }
+.import-file { width: 100%; font-size: 12px; padding: 9px; border: 1px dashed var(--border); border-radius: 10px; background: var(--bg); color: var(--text); }
+.import-or { text-align: center; font-size: 11px; color: var(--text-3); margin: 12px 0; }
+.import-paste { width: 100%; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text);
+  padding: 10px; font-size: 13px; font-family: inherit; line-height: 1.6; resize: vertical; outline: none; }
+.import-paste:focus { border-color: var(--accent); }
+.import-preview { margin-top: 12px; background: var(--bg); border-radius: 10px; padding: 10px 12px; max-height: 190px; overflow: auto; }
+.import-count, .import-empty { font-size: 12px; color: var(--accent); font-weight: 600; margin: 0 0 8px; }
+.import-empty { color: var(--danger); }
+.import-preview ul { margin: 0; padding-left: 18px; }
+.import-preview li { font-size: 12px; color: var(--text-2); line-height: 1.8; }
+.import-preview li b { color: var(--text); }
+.import-preview li em { color: var(--text-3); font-style: normal; }
 .confirm-panel h3 { margin: 0 0 8px; font-size: 17px; }
 .confirm-panel p { color: var(--text-2); font-size: 13px; margin: 0; }
 .limit-control { display: flex; align-items: center; gap: 10px; margin-top: 16px; }

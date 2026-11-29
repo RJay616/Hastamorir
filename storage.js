@@ -39,6 +39,7 @@ window.ShiciStorage = (function () {
       id: String(raw.id || uid()),
       front: String(raw.front || raw.word || raw.question || '').trim(),
       back: String(raw.back || raw.meaning || raw.answer || '').trim(),
+      extra: String(raw.extra || raw.verb || raw.form || '').trim(),
       context: String(raw.context || '').trim(),
       ease: Number(raw.ease) > 0 ? Number(raw.ease) : 2.5,
       interval: Number(raw.interval) >= 0 ? Number(raw.interval) : 0,

@@ -27,7 +27,7 @@
     const mastered = wordTab === 'mastered';
     let list = cards.filter((c) => mastered ? R.isMastered(c) : !R.isMastered(c));
     const q = searchText.toLowerCase();
-    if (q) list = list.filter((c) => (c.front + ' ' + c.back + ' ' + c.context).toLowerCase().includes(q));
+    if (q) list = list.filter((c) => (c.front + ' ' + c.back + ' ' + (c.extra || '') + ' ' + c.context).toLowerCase().includes(q));
     if (!mastered && filterValue !== 'all') {
       if (filterValue === 'due') list = list.filter((c) => R.isDue(c));
       else if (filterValue === 'new') list = list.filter((c) => R.isNew(c));
@@ -79,16 +79,22 @@
     U.setCard(card, info, R.isNew(card));
   }
 
+  // 在原词面选难度：应用评分、翻到含义面由 UI 完成；sessionIndex 先推进，点「下一张」时显示下一卡
   function onFeedback(grade) {
     const card = getCurrentCard();
-    if (!card || !U.isFlipped()) return;
+    if (!card || U.isFlipped()) return;
     const updated = R.gradeCard(card, grade);
     cards = cards.map((c) => c.id === updated.id ? updated : c);
     save();
-    sessionIndex++;
     renderAll();
-    showNextCard();
+    U.showNextButton(true);
     if (grade === 'again') U.toast('已加入短间隔队列，稍后会再次出现');
+  }
+
+  function onNext() {
+    sessionIndex++;
+    U.showNextButton(false);
+    showNextCard();
   }
 
   function onNav(target) {
@@ -119,7 +125,7 @@
       U.toast('已更新');
     } else {
       cards.unshift({
-        id: S.uid(), front: values.front, back: values.back, context: values.context,
+        id: S.uid(), front: values.front, back: values.back, extra: values.extra || '', context: values.context,
         ease: 2.5, interval: 0, repetitions: 0, nextReview: now, level: 0,
         shortReviewAt: 0, shortStep: 0, firstStudiedAt: 0, lastStudiedAt: 0,
         createdAt: now, updatedAt: now
@@ -199,6 +205,37 @@
     reader.readAsText(file, 'utf-8');
   }
 
+  /** 批量导入卡片草稿：按 front+back 去重，不覆盖已有卡片的学习进度 */
+  function addImportedCards(drafts) {
+    if (!Array.isArray(drafts) || !drafts.length) { U.toast('没有可导入的卡片'); return; }
+    const existing = new Set(cards.map((c) => c.front + '\u0000' + c.back));
+    const now = Date.now();
+    let added = 0, skipped = 0;
+    drafts.forEach((d) => {
+      const key = d.front + '\u0000' + d.back;
+      if (existing.has(key)) { skipped++; return; }
+      existing.add(key);
+      cards.unshift({
+        id: S.uid(), front: d.front, back: d.back, extra: d.extra || '', context: d.context || '',
+        ease: 2.5, interval: 0, repetitions: 0, nextReview: now, level: 0,
+        shortReviewAt: 0, shortStep: 0, firstStudiedAt: 0, lastStudiedAt: 0,
+        createdAt: now + added, updatedAt: now + added
+      });
+      added++;
+    });
+    save();
+    renderAll();
+    U.closeModal('modalImportTable');
+    U.toast('已导入 ' + added + ' 张' + (skipped ? '，跳过重复 ' + skipped + ' 张' : ''));
+  }
+
+  function onImportTableFile(file) {
+    if (file.size > 20 * 1024 * 1024) { U.toast('文件过大（上限 20MB）'); return; }
+    window.ShiciImporter.parseFile(file).then((rows) => {
+      addImportedCards(window.ShiciImporter.rowsToCards(rows));
+    }).catch((err) => U.toast('导入失败：' + (err.message || err)));
+  }
+
   function onClearAll() {
     U.confirm('清空全部数据', '这将删除本机所有卡片，且无法恢复。确定继续吗？建议先导出备份。', () => {
       if (!S.clearAll()) { U.toast('清空失败'); return; }
@@ -222,7 +259,7 @@
       onSubmit, onDelete, onBatchDelete, onBatchMastered,
       onEdit: (id) => { editingId = id; U.openEditor(getCard(id)); },
       onFlip: () => U.flipCard(settings.autoSpeak, settings.voiceURI),
-      onFeedback, onContinue, onNav,
+      onFeedback, onNext, onContinue, onNav,
       onSearch: (q) => { searchText = q; U.renderWords(filteredWords()); U.clearSelection(); },
       onFilter: (v) => { filterValue = v; U.renderWords(filteredWords()); U.clearSelection(); },
       onTab: (t) => {
@@ -231,6 +268,7 @@
       },
       onRefreshList: () => U.renderWords(filteredWords()),
       onSettingChange, onExport, onImport, onClearAll,
+      onImportCards: addImportedCards, onImportFile: onImportTableFile,
       getCard, getCurrentCard,
       getSettings: () => settings
     });
