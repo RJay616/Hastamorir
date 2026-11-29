@@ -9,6 +9,7 @@ window.ShiciStorage = (function () {
   const DEFAULT_SETTINGS = {
     dailyLimit: 0,        // 0 表示不限制（库里所有新词）
     autoSpeak: false,
+    speechLang: 'zh-CN',  // 朗读语言，默认中文；记西语可改为 es-ES / es-MX
     voiceURI: '',
     lastBackupAt: null,
     theme: 'light'

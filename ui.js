@@ -204,25 +204,83 @@ window.ShiciUI = (function () {
   function openLimit(value) { $('limitInput').value = value || 0; openModal('modalLimit'); }
 
   /* ---------- 语音 ---------- */
+  const LANG_LABELS = {
+    'zh-CN': '中文', 'en-US': '英语(美)', 'en-GB': '英语(英)',
+    'es-ES': '西语(西班牙)', 'es-MX': '西语(拉美)', 'fr-FR': '法语',
+    'de-DE': '德语', 'ja-JP': '日语', 'ko-KR': '韩语'
+  };
+  const SAMPLE_TEXT = {
+    'zh-CN': '你好，今天天气不错。',
+    'en-US': 'Hello, how are you today?', 'en-GB': 'Hello, how are you today?',
+    'es-ES': 'Hola, ¿cómo estás hoy?', 'es-MX': 'Hola, ¿cómo estás hoy?',
+    'fr-FR': 'Bonjour, comment ça va ?', 'de-DE': 'Hallo, wie geht es dir?',
+    'ja-JP': 'こんにちは、今日はいい天気ですね。', 'ko-KR': '안녕하세요, 오늘 날씨가 좋네요.'
+  };
+
+  function currentLang() {
+    const s = H && H.getSettings && H.getSettings();
+    return (s && s.speechLang) || 'zh-CN';
+  }
+  function langPrefix(lang) { return (lang || '').split('-')[0].toLowerCase(); }
+  function voiceScore(v) {
+    const n = (v.name || '').toLowerCase();
+    let s = 0;
+    if (/premium|neural|enhanced|高级|优化/.test(n)) s += 3;
+    if (v.localService) s += 1;
+    return s;
+  }
+  function pickVoice(lang, voiceURI) {
+    if (voiceURI) {
+      const v = voices.find((x) => x.voiceURI === voiceURI);
+      if (v) return v;
+    }
+    // 先精确匹配完整语言标签（es-MX 优先于 es-ES），再退而求其次按前缀匹配
+    const target = (lang || '').toLowerCase();
+    const exact = voices.filter((v) => (v.lang || '').toLowerCase() === target);
+    if (exact.length) {
+      exact.sort((a, b) => voiceScore(b) - voiceScore(a));
+      return exact[0];
+    }
+    const p = langPrefix(lang);
+    const matches = voices.filter((v) => langPrefix(v.lang) === p);
+    if (!matches.length) return null;
+    matches.sort((a, b) => voiceScore(b) - voiceScore(a));
+    return matches[0];
+  }
+  function updateVoiceHint() {
+    const hint = $('voiceHint');
+    if (!hint) return;
+    const lang = currentLang();
+    const has = voices.some((v) => langPrefix(v.lang) === langPrefix(lang));
+    if (has) { hint.hidden = true; return; }
+    hint.hidden = false;
+    hint.textContent = '语音库里暂时没有「' + (LANG_LABELS[lang] || lang) + '」声音。iPhone 请到「设置 → 辅助功能 → 朗读内容 → 声音」下载对应语言后再回来刷新页面。';
+  }
   function loadVoices() {
     if (!('speechSynthesis' in window)) return;
     voices = window.speechSynthesis.getVoices() || [];
     const select = $('settingVoice');
+    if (!select) return;
     const current = select.value;
-    const zh = voices.filter((v) => /^zh/i.test(v.lang));
-    const others = voices.filter((v) => !/^zh/i.test(v.lang));
-    select.innerHTML = '<option value="">系统默认</option>' + zh.concat(others).map((v) =>
-      '<option value="' + esc(v.voiceURI) + '">' + esc(v.name) + ' (' + esc(v.lang) + ')</option>'
-    ).join('');
+    const p = langPrefix(currentLang());
+    const primary = voices.filter((v) => langPrefix(v.lang) === p);
+    const others = voices.filter((v) => langPrefix(v.lang) !== p);
+    const opt = (v) => '<option value="' + esc(v.voiceURI) + '">' + esc(v.name) + ' (' + esc(v.lang) + ')</option>';
+    select.innerHTML = '<option value="">自动选择（按发音语言）</option>' +
+      (primary.length ? '<optgroup label="当前语言">' + primary.map(opt).join('') + '</optgroup>' : '') +
+      (others.length ? '<optgroup label="其他语言">' + others.map(opt).join('') + '</optgroup>' : '');
     if (current) select.value = current;
+    updateVoiceHint();
   }
   function speak(text, voiceURI) {
     if (!('speechSynthesis' in window)) { toast('当前浏览器不支持语音朗读'); return; }
     try {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
-      const voice = voices.find((v) => v.voiceURI === voiceURI);
-      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'zh-CN';
+      const lang = currentLang();
+      const voice = pickVoice(lang, voiceURI);
+      if (voice) { u.voice = voice; u.lang = voice.lang; }
+      else u.lang = lang; // 关键修复：按所选语言朗读，不再写死 zh-CN
       u.rate = 0.92;
       window.speechSynthesis.speak(u);
     } catch (e) { toast('朗读失败：' + e.message); }
@@ -231,8 +289,11 @@ window.ShiciUI = (function () {
   function fillSettings(s) {
     $('settingLimit').value = s.dailyLimit || 0;
     $('settingAutoSpeak').checked = !!s.autoSpeak;
+    if ($('settingLang')) $('settingLang').value = s.speechLang || 'zh-CN';
     loadVoices();
     $('settingVoice').value = s.voiceURI || '';
+    updateVoiceHint();
+    if ($('trySpeakLabel')) $('trySpeakLabel').textContent = '按当前语言读一句' + (LANG_LABELS[s.speechLang || 'zh-CN'] || '') + '例句';
     $('backupNote').textContent = s.lastBackupAt
       ? '上次备份：' + new Date(s.lastBackupAt).toLocaleString('zh-CN')
       : '尚未备份过，建议现在导出一份。';
@@ -323,9 +384,24 @@ window.ShiciUI = (function () {
 
     $('settingLimit').addEventListener('change', (e) => H.onSettingChange && H.onSettingChange('dailyLimit', Math.max(0, parseInt(e.target.value, 10) || 0)));
     $('settingAutoSpeak').addEventListener('change', (e) => H.onSettingChange && H.onSettingChange('autoSpeak', e.target.checked));
+    $('settingLang').addEventListener('change', (e) => {
+      H.onSettingChange && H.onSettingChange('speechLang', e.target.value);
+      loadVoices();
+      $('settingVoice').value = '';
+      if ($('trySpeakLabel')) $('trySpeakLabel').textContent = '按当前语言读一句' + (LANG_LABELS[e.target.value] || '') + '例句';
+      const s = H.getSettings && H.getSettings();
+      speak(SAMPLE_TEXT[e.target.value] || SAMPLE_TEXT['zh-CN'], s && s.voiceURI);
+    });
     $('settingVoice').addEventListener('change', (e) => {
       H.onSettingChange && H.onSettingChange('voiceURI', e.target.value);
-      speak('你好', e.target.value);
+      const s = H.getSettings && H.getSettings();
+      const lang = (s && s.speechLang) || 'zh-CN';
+      speak(SAMPLE_TEXT[lang] || SAMPLE_TEXT['zh-CN'], e.target.value);
+    });
+    $('btnTrySpeak').addEventListener('click', () => {
+      const s = H.getSettings && H.getSettings();
+      const lang = (s && s.speechLang) || 'zh-CN';
+      speak(SAMPLE_TEXT[lang] || SAMPLE_TEXT['zh-CN'], s && s.voiceURI);
     });
     $('btnExport').addEventListener('click', () => H.onExport && H.onExport());
     $('btnImport').addEventListener('click', () => $('fileImport').click());
