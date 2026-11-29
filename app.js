@@ -111,10 +111,24 @@
   function onNav(target) {
     page = target;
     U.switchPage(target);
-    if (target === 'study' && (session.length === 0 || sessionIndex >= session.length)) {
+    if (target === 'study') {
+      // 两个入口（首页「开始学习」/ 底部「学习」）统一走这里，保证每次进入都是干净、可继续的状态
       queue = R.buildQueue(cards, settings);
-      newRemainUsed = false;
-      startSession('recommended');
+      if (session.length === 0 || sessionIndex >= session.length) {
+        // 没有会话或会话已结束 → 从头开始新一轮
+        newRemainUsed = false;
+        startSession('recommended');
+      } else {
+        // 会话进行中 → 以正面重新呈现当前卡片（不再沿用上次离开时的背面/残留状态）
+        const card = getCard(session[sessionIndex].id);
+        if (card && !R.isMastered(card)) {
+          currentId = card.id;
+          const info = '第 ' + (sessionIndex + 1) + '/' + session.length + ' 张 · 到期 ' + queue.dueCards.length + ' · 新词 ' + queue.newCardsAllowed.length;
+          U.setCard(card, info, R.isNew(card));
+        } else {
+          startSession('recommended');
+        }
+      }
     }
     if (target === 'words') renderAll();
   }
