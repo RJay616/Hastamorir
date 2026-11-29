@@ -186,6 +186,7 @@ window.ShiciUI = (function () {
       $('cardFront').hidden = true; $('cardBack').hidden = false;
       $('frontFeedback').hidden = true;
       $('reviewCard').classList.add('flipped');
+      showNextButton(true);
     }
   }
 
@@ -195,10 +196,12 @@ window.ShiciUI = (function () {
       front.hidden = false; back.hidden = true;
       $('frontFeedback').hidden = false;
       $('reviewCard').classList.remove('flipped');
+      showNextButton(false);
     } else {
       front.hidden = true; back.hidden = false;
       $('frontFeedback').hidden = true;
       $('reviewCard').classList.add('flipped');
+      showNextButton(true);
       if (autoSpeak) {
         const card = H.getCurrentCard && H.getCurrentCard();
         if (card) speak(card.front, voiceURI);
@@ -207,17 +210,28 @@ window.ShiciUI = (function () {
   }
   function isFlipped() { return !$('cardBack').hidden; }
   function showNextButton(show) {
-    $('btnNextCard').hidden = !show;
-    $('btnFlipBack').hidden = !!show;
+    // 控制整个操作栏（在卡片下方、固定在屏幕内），而不是卡片内的单个按钮
+    $('reviewActions').hidden = !show;
+    $('btnNextCard').hidden = false;
+    $('btnFlipBack').hidden = false;
   }
 
-  function showReviewEmpty(title, desc, showContinue, continueText) {
+  function showReviewEmpty(opts) {
+    if (typeof opts === 'string') opts = { title: opts };
+    opts = opts || {};
     $('reviewStage').hidden = true;
     $('reviewEmpty').hidden = false;
-    $('reviewEmptyTitle').textContent = title || '今天的复习完成啦';
-    $('reviewEmptyDesc').textContent = desc || '暂时没有到期卡片，去添加几个新词吧。';
-    $('btnContinueStudy').hidden = !showContinue;
-    if (continueText) $('btnContinueStudy').textContent = continueText;
+    $('reviewEmptyTitle').textContent = opts.title || '今天的复习完成啦';
+    $('reviewEmptyDesc').textContent = opts.desc || '暂时没有到期卡片，去添加几个新词吧。';
+    $('reviewEmptyEmoji').textContent = opts.emoji || '🎉';
+    // 本轮学习统计
+    if (opts.doneCount > 0) {
+      $('sessionSummary').hidden = false;
+      $('sessionDoneCount').textContent = opts.doneCount;
+    } else $('sessionSummary').hidden = true;
+    // 继续学习按钮
+    $('btnContinueStudy').hidden = !opts.showContinue;
+    if (opts.continueText) $('btnContinueStudy').textContent = opts.continueText;
   }
 
   function openEditor(card) {
@@ -427,6 +441,7 @@ window.ShiciUI = (function () {
       });
     });
     $('btnContinueStudy').addEventListener('click', () => H.onContinue && H.onContinue());
+    $('btnBackHome').addEventListener('click', () => H.onNav && H.onNav('home'));
 
     $('settingLimit').addEventListener('change', (e) => H.onSettingChange && H.onSettingChange('dailyLimit', Math.max(0, parseInt(e.target.value, 10) || 0)));
     $('settingAutoSpeak').addEventListener('change', (e) => H.onSettingChange && H.onSettingChange('autoSpeak', e.target.checked));
@@ -504,7 +519,7 @@ window.ShiciUI = (function () {
           revealAnswer(grade);
         } else if (isFlipped() && (e.code === 'Space' || e.code === 'Enter')) {
           e.preventDefault();
-          if ($('btnNextCard').hidden === false) H.onNext && H.onNext();
+          if (!$('reviewActions').hidden) H.onNext && H.onNext();
           else flipCard(false);
         }
       }

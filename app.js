@@ -61,14 +61,25 @@
   function showNextCard() {
     if (sessionIndex >= session.length) {
       currentId = null;
+      const doneCount = session.length;
       if (queue.hasMoreNew && !newRemainUsed && queue.limit > 0) {
-        U.showReviewEmpty('今日新词已达上限',
-          '已学 ' + queue.limit + ' 个新词，还有 ' + queue.newCardsRemain.length + ' 个。可以选择继续学习。',
-          true, '继续学习剩余新词');
+        U.showReviewEmpty({
+          emoji: '👍', title: '今日新词已达上限',
+          desc: '已学 ' + queue.limit + ' 个新词，还有 ' + queue.newCardsRemain.length + ' 个。可以见好就收，也可以继续。',
+          doneCount: doneCount, showContinue: true, continueText: '继续学习剩余 ' + queue.newCardsRemain.length + ' 个新词'
+        });
       } else if (cards.some((c) => !R.isMastered(c) && !R.isDue(c))) {
-        U.showReviewEmpty('推荐队列已学完', '还有未到期的卡片可以提前复习。', true, '继续学习（不受推荐限制）');
+        U.showReviewEmpty({
+          emoji: '👏', title: '本轮复习完成',
+          desc: '到期的卡片都学完了，还有未到期的可以提前复习。',
+          doneCount: doneCount, showContinue: true, continueText: '继续学习（提前复习未到期）'
+        });
       } else {
-        U.showReviewEmpty('全部掌握啦 🎉', '所有卡片都已记住，可以添加新词继续积累。', false);
+        U.showReviewEmpty({
+          emoji: '🎉', title: '今天全部完成啦',
+          desc: '到期和新增的词都学完了。可以回首页看看进度，或去词库添加新词。',
+          doneCount: doneCount, showContinue: false
+        });
       }
       return;
     }
