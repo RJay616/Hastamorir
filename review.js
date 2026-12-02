@@ -50,7 +50,6 @@ window.ShiciReview = (function () {
   function computeNext(card, grade, now) {
     now = now || Date.now();
     const next = Object.assign({}, card);
-    const wasNew = isNew(card);
     next.lastStudiedAt = now;
     if (!next.firstStudiedAt) next.firstStudiedAt = now;
     next.updatedAt = now;
@@ -84,8 +83,14 @@ window.ShiciReview = (function () {
     } else if (grade === 'easy') {
       next.ease = Math.min(3.0, round2(next.ease + 0.15));
       next.repetitions += 2;
-      const base = wasNew ? 3 : Math.max(3, Math.round(next.interval * next.ease * 1.3));
-      next.interval = Math.min(365, base);
+      // 「简单」必须严格长于「一般」：先算出同样本卡走 good 的间隔作为下限
+      const prevReps = next.repetitions - 2;
+      let goodDays;
+      if (prevReps === 0) goodDays = 1;
+      else if (prevReps === 1) goodDays = 6;
+      else goodDays = Math.min(365, Math.round(next.interval * next.ease));
+      const grown = Math.max(goodDays + 1, Math.round(next.interval * next.ease * 1.3));
+      next.interval = Math.min(365, grown);
       next.level = Math.min(5, next.repetitions);
     } else {
       return { card: next, delayMs: 0 };

@@ -46,10 +46,22 @@ window.ShiciUI = (function () {
     openModal('modalConfirm');
   }
 
-  function switchPage(name) {
+  function switchPage(name, opts) {
     document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === 'page-' + name));
     document.querySelectorAll('.nav-item').forEach((n) => n.classList.toggle('active', n.dataset.go === name));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    opts = opts || {};
+    if (opts.anchor) {
+      // 切页后同步把指定锚点滚到顶部（用于保存后定位到统计卡，而非停留在页首 Hero）
+      const el = $(opts.anchor);
+      if (el) {
+        const topbar = document.querySelector('.topbar');
+        const offset = (topbar ? topbar.getBoundingClientRect().height : 0) + 10;
+        const y = Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - offset);
+        window.scrollTo({ top: y, behavior: 'auto' });
+      }
+    } else if (!opts.keepScroll) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }
 
   function updateStats(state) {

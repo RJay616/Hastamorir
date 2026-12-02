@@ -18,6 +18,7 @@
   let wordTab = 'pending';
   let newRemainUsed = false;
   let page = 'home';
+  const articleHooks = { editingId: null };
 
   function save() { S.saveCards(cards); }
   function getCard(id) { return cards.find((c) => c.id === id); }
@@ -108,9 +109,9 @@
     showNextCard();
   }
 
-  function onNav(target) {
+  function onNav(target, opts) {
     page = target;
-    U.switchPage(target);
+    U.switchPage(target, opts);
     if (target === 'study') {
       // 两个入口（首页「开始学习」/ 底部「学习」）统一走这里，保证每次进入都是干净、可继续的状态
       queue = R.buildQueue(cards, settings);
@@ -131,6 +132,29 @@
       }
     }
     if (target === 'words') renderAll();
+    if (target === 'articles') {
+      if (window.ShiciArticles.hasDetail()) window.ShiciArticles.renderDetail();
+      else window.ShiciArticles.renderList();
+    }
+  }
+
+  /** 文章里已有注释：一键入库，不打开编辑框 */
+  function onAddFromArticle(values) {
+    const now = Date.now();
+    cards.unshift({
+      id: S.uid(), front: values.front, back: values.back, extra: values.extra || '', context: values.context || '',
+      ease: 2.5, interval: 0, repetitions: 0, nextReview: now, level: 0,
+      shortReviewAt: 0, shortStep: 0, firstStudiedAt: 0, lastStudiedAt: 0,
+      createdAt: now, updatedAt: now
+    });
+    save(); renderAll();
+    U.toast('已加入词库：' + values.front.slice(0, 20));
+  }
+
+  /** 文章里未注释：打开添加框，预填词句与出处 */
+  function onPrefillAdd(values) {
+    editingId = null;
+    U.openEditor({ front: values.front, back: '', extra: '', context: values.context || '' });
   }
 
   function onContinue() {
@@ -161,6 +185,8 @@
     U.closeModal('modalEditor');
     save();
     renderAll();
+    // 保存后回首页，并定位到统计卡开始显示（不再停留在页首 Hero）
+    onNav('home', { anchor: 'statsGrid' });
   }
 
   function onDelete(id) {
@@ -204,7 +230,7 @@
   function onExport() {
     const d = new Date();
     const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
-    const json = S.exportData(cards, settings);
+    const json = S.exportData(cards, settings, window.ShiciArticles.getArticles());
     S.downloadJSON('shici-backup-' + stamp + '.json', json);
     settings.lastBackupAt = Date.now();
     S.saveSettings(settings);
@@ -224,7 +250,8 @@
       session = []; sessionIndex = 0; currentId = null;
       U.fillSettings(settings);
       renderAll();
-      U.toast('恢复成功：新增 ' + result.added + ' 张，更新 ' + result.updated + ' 张');
+      window.ShiciArticles.reload();
+      U.toast('恢复成功：新增 ' + result.added + ' 张卡片、' + (result.articlesAdded || 0) + ' 篇文章');
     };
     reader.onerror = () => U.toast('读取文件失败');
     reader.readAsText(file, 'utf-8');
@@ -270,6 +297,7 @@
       queue = R.buildQueue(cards, settings);
       U.fillSettings(settings);
       renderAll();
+      window.ShiciArticles.reload();
       U.toast('已清空全部数据');
     });
   }
@@ -279,6 +307,11 @@
     settings = S.loadSettings();
     U.setTheme(settings.theme);
     U.fillSettings(settings);
+
+    window.ShiciArticles.init(Object.assign(articleHooks, {
+      getSettings: () => settings,
+      onAddFromArticle, onPrefillAdd
+    }));
 
     U.init({
       onSubmit, onDelete, onBatchDelete, onBatchMastered,

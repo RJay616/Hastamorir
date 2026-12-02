@@ -4,7 +4,8 @@ window.ShiciStorage = (function () {
 
   const CARDS_KEY = 'shici.cards.v1';
   const SETTINGS_KEY = 'shici.settings.v1';
-  const SCHEMA_VERSION = 1;
+  const ARTICLES_KEY = 'shici.articles.v1';
+  const SCHEMA_VERSION = 2;
 
   const DEFAULT_SETTINGS = {
     dailyLimit: 0,        // 0 表示不限制（库里所有新词）
@@ -102,14 +103,98 @@ window.ShiciStorage = (function () {
     }
   }
 
+  /* ---------- 文章精读 ---------- */
+  /** 规范文章结构：原文按句分段，每句含 original / translation；annotations 为词->释义映射 */
+  function normalizeArticle(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const now = Date.now();
+    let sentences = [];
+    if (Array.isArray(raw.sentences)) {
+      sentences = raw.sentences.map((s) => ({
+        id: String(s.id || uid()),
+        original: String(s.original || '').trim(),
+        translation: String(s.translation || '').trim()
+      })).filter((s) => s.original);
+    }
+    if (!sentences.length && raw.original) {
+      sentences = splitSentences(String(raw.original)).map((o) => ({ id: uid(), original: o, translation: '' }));
+    }
+    const annotations = {};
+    if (raw.annotations && typeof raw.annotations === 'object' && !Array.isArray(raw.annotations)) {
+      Object.keys(raw.annotations).forEach((k) => {
+        const a = raw.annotations[k];
+        if (!a) return;
+        const meaning = typeof a === 'string' ? a : String(a.meaning || '');
+        if (meaning.trim()) annotations[k] = { meaning: meaning.trim(), createdAt: Number(a.createdAt) > 0 ? Number(a.createdAt) : now };
+      });
+    }
+    const title = String(raw.title || '').trim() || '未命名文章';
+    return {
+      id: String(raw.id || uid()),
+      title,
+      originalText: String(raw.originalText || ''),
+      note: String(raw.note || '').trim(),
+      sentences,
+      annotations,
+      createdAt: Number(raw.createdAt) > 0 ? Number(raw.createdAt) : now,
+      updatedAt: Number(raw.updatedAt) > 0 ? Number(raw.updatedAt) : now
+    };
+  }
+
+  /** 西语/中文按句切分：保留句末标点，空行忽略 */
+  function splitSentences(text) {
+    const src = String(text || '').replace(/\r\n?/g, '\n').trim();
+    if (!src) return [];
+    const lines = src.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+    const out = [];
+    lines.forEach((line) => {
+      const parts = line.match(/[^.!?。！？]+[.!?。！？”"』）)]*|[^.!?。！？]+$/g);
+      if (parts && parts.length) parts.forEach((p) => { if (p.trim()) out.push(p.trim()); });
+      else out.push(line);
+    });
+    return out;
+  }
+
+  function loadArticles() {
+    if (!storageAvailable()) return [];
+    try {
+      const raw = JSON.parse(localStorage.getItem(ARTICLES_KEY) || '[]');
+      if (!Array.isArray(raw)) return [];
+      return raw.map(normalizeArticle).filter(Boolean);
+    } catch (e) {
+      console.warn('[拾词] 读取文章失败', e);
+      return [];
+    }
+  }
+
+  function saveArticles(articles) {
+    if (!storageAvailable()) return false;
+    try {
+      localStorage.setItem(ARTICLES_KEY, JSON.stringify(articles));
+      return true;
+    } catch (e) {
+      console.error('[拾词] 保存文章失败', e);
+      return false;
+    }
+  }
+
+  /** 词规范化：去首尾标点、小写、去变音符号，用作注释 key（这样 aproveché 与 aprovechar 不同，但大小写一致） */
+  function wordKey(word) {
+    return String(word || '').trim()
+      .replace(/^[¿¡"'“‘(\[<]+|[.,;:!?¿¡"'”’)\]}>]+$/g, '')
+      .toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
   /** 生成备份 JSON 字符串 */
-  function exportData(cards, settings) {
+  function exportData(cards, settings, articles) {
     return JSON.stringify({
       app: '拾词',
       schemaVersion: SCHEMA_VERSION,
       exportedAt: new Date().toISOString(),
       settings: settings || loadSettings(),
-      cards: cards || loadCards()
+      cards: cards || loadCards(),
+      articles: articles || loadArticles()
     }, null, 2);
   }
 
@@ -153,12 +238,24 @@ window.ShiciStorage = (function () {
       saveSettings(settings);
     }
 
-    return { ok: true, added, updated, settings, error: '' };
+    // 文章数据：兼容新备份；旧备份没有 articles 字段时保留本机现有文章不动
+    let articlesAdded = 0, articlesUpdated = 0;
+    if (Array.isArray(parsed.articles)) {
+      const aMap = new Map(loadArticles().map((a) => [a.id, a]));
+      parsed.articles.map(normalizeArticle).filter(Boolean).forEach((a) => {
+        if (aMap.has(a.id)) articlesUpdated++; else articlesAdded++;
+        aMap.set(a.id, a);
+      });
+      saveArticles(Array.from(aMap.values()));
+    }
+
+    return { ok: true, added, updated, articlesAdded, articlesUpdated, settings, error: '' };
   }
 
   function clearAll() {
     try {
       localStorage.removeItem(CARDS_KEY);
+      localStorage.removeItem(ARTICLES_KEY);
       return true;
     } catch (e) {
       return false;
@@ -186,6 +283,11 @@ window.ShiciStorage = (function () {
     saveCards,
     loadSettings,
     saveSettings,
+    loadArticles,
+    saveArticles,
+    normalizeArticle,
+    splitSentences,
+    wordKey,
     exportData,
     importData,
     clearAll,
