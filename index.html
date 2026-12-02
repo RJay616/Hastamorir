@@ -20,7 +20,7 @@
     <div class="brand"><div class="brand-mark">拾</div><div><strong>拾词</strong><small>听到就记，忘了再练</small></div></div>
     <div class="topbar-actions">
       <button id="helpBtn" class="help-btn" type="button" title="使用说明" aria-label="使用说明">?</button>
-      <span class="version-badge">v1.6</span>
+      <span class="version-badge">v1.7</span>
     </div>
   </header>
 
@@ -106,12 +106,17 @@
     <section id="page-words" class="page">
       <div class="page-heading">
         <div><div class="eyebrow">WORDS</div><h1>词库</h1><p>管理所有收集的单词与句子</p></div>
-        <button id="addWordBtn" class="primary-small" type="button">＋ 添加</button>
+        <div class="heading-actions">
+          <button id="btnOpenSmartFromWords" class="btn btn-outline btn-sm" type="button">✨ 智能识别</button>
+          <button id="addWordBtn" class="primary-small" type="button">＋ 添加</button>
+        </div>
       </div>
       <div class="tabs" id="wordTabs">
         <button class="tab active" data-tab="pending" type="button">待学习 <span id="tabPendingCount">0</span></button>
         <button class="tab" data-tab="mastered" type="button">已记住 <span id="tabMasteredCount">0</span></button>
+        <button class="tab" data-tab="lexicon" type="button">释义池 <span id="tabLexiconCount">0</span></button>
       </div>
+      <p class="lexicon-intro" id="lexiconIntro" hidden>这里只存「查得到意思」的词句，<b>不参加复习、不计入统计</b>。在文章里点词即可看到释义；想背的词可在这里单独加入词库。</p>
       <div class="filter-row">
         <input id="searchWords" class="search-input" placeholder="搜索单词、释义、补充或语境" type="search">
         <select id="filterWords" class="filter-select" aria-label="筛选">
@@ -152,7 +157,7 @@
           <div class="word-bank-head">本文注释的词 <button class="link-btn" id="articleWordBankClose" type="button">收起</button></div>
           <div id="articleWordBankList"></div>
         </div>
-        <div class="reading-guide" id="articleReadingGuide">点任意单词 → 注释 / 加入词库；长按或拖选可取短语整句。</div>
+        <div class="reading-guide" id="articleReadingGuide">点任意单词 → 直接看词库/释义池里的含义，也可注释、加入词库；长按或拖选可取短语整句。动词变位请把原形和各变位写进词条的「词形补充」。</div>
         <div id="articleSentences" class="article-sentences"></div>
         <div class="article-note-box" id="articleNoteBox" hidden>
           <div class="article-note-label">📝 全文备注</div>
@@ -202,7 +207,13 @@
       <div class="section-heading"><h2>数据管理</h2></div>
       <div class="settings-card">
         <div class="setting-row setting-column">
-          <div><strong>批量导入词表</strong><small>从 Excel / CSV 文件导入，或粘贴表格文本</small></div>
+          <div><strong>智能识别粘贴</strong><small>像粘快递地址一样，把一堆「词 + 释义」自动拆开；默认进释义池，勾选才进词库</small></div>
+          <div class="backup-actions">
+            <button class="btn btn-outline" id="btnOpenSmart" type="button">✨ 打开智能识别</button>
+          </div>
+        </div>
+        <div class="setting-row setting-column">
+          <div><strong>批量导入词表</strong><small>从 Excel / CSV 文件导入，或粘贴表格文本；会直接加入词库参加复习</small></div>
           <div class="backup-actions">
             <button class="btn btn-outline" id="btnImportTable" type="button">📊 导入 Excel / CSV</button>
           </div>
@@ -220,7 +231,7 @@
           <button class="btn btn-danger btn-outline" id="btnClearAll" type="button">清空全部数据</button>
         </div>
       </div>
-      <p class="version-note">拾词 v1.6 · 数据仅保存在本机浏览器</p>
+      <p class="version-note">拾词 v1.7 · 数据仅保存在本机浏览器</p>
     </section>
   </main>
 
@@ -291,10 +302,16 @@
     <div class="modal-panel action-panel" role="dialog" aria-modal="true" aria-labelledby="wordActionTitle">
       <div class="modal-head"><h3 id="wordActionTitle">选中的词句</h3><button class="icon-btn" data-close aria-label="关闭">✕</button></div>
       <p class="word-action-quote" id="wordActionQuote"></p>
+      <div class="word-meaning-card" id="wordMeaningCard" hidden>
+        <div class="word-meaning-head"><b id="wordMeaningSource">词库释义</b><span id="wordMeaningTag"></span></div>
+        <p class="word-meaning-text" id="wordMeaningText"></p>
+        <p class="word-meaning-extra" id="wordMeaningExtra" hidden></p>
+        <button class="mini-chip" id="actMarkKnown" type="button" hidden>✓ 认识，不再提示</button>
+      </div>
       <div class="word-action-list">
         <button class="action-item" id="actAnnotate" type="button"><span>📝</span><div><b>添加注释</b><small>保存后在原文高亮，并出现在「本文单词」</small></div></button>
         <button class="action-item" id="actTranslate" type="button"><span>🌐</span><div><b>填写译文</b><small>手动输入该词句在文中的译文</small></div></button>
-        <button class="action-item" id="actAddToWords" type="button"><span>＋</span><div><b>加入词库</b><small>有注释直接用注释作含义；否则打开添加框预填</small></div></button>
+        <button class="action-item" id="actAddToWords" type="button"><span>＋</span><div><b>加入词库</b><small>有注释/释义直接用它作含义；否则打开添加框预填</small></div></button>
         <button class="action-item" id="actSpeakWord" type="button"><span>🔊</span><div><b>朗读</b><small>按当前发音语言朗读</small></div></button>
         <button class="action-item" id="actCopyWord" type="button"><span>📋</span><div><b>复制</b><small>复制选中的词句</small></div></button>
       </div>
@@ -311,6 +328,22 @@
         <label><span id="wordInputLabel">含义 / 注释 <b>*</b></span><textarea id="fieldWordInput" rows="3" required placeholder="写下含义或笔记"></textarea></label>
         <div class="form-actions"><button type="button" class="btn btn-outline" data-close>取消</button><button type="submit" class="btn btn-primary" id="btnSaveWordInput">保存</button></div>
       </form>
+    </div>
+  </div>
+
+  <!-- 智能识别弹窗 -->
+  <div class="modal" id="modalSmartImport" hidden>
+    <div class="modal-mask" data-close></div>
+    <div class="modal-panel smart-panel" role="dialog" aria-modal="true" aria-labelledby="smartTitle">
+      <div class="modal-head"><h3 id="smartTitle">智能识别粘贴</h3><button class="icon-btn" data-close aria-label="关闭">✕</button></div>
+      <div class="smart-body">
+        <p class="smart-tip">每行一条，<b>词 + 分隔符 + 中文</b>；也支持先粘一串词、空行、再粘一串释义，或奇偶行交替。分隔符可用 <b>-、：、|、=、Tab、逗号</b>。像粘快递地址一样贴进来即可。</p>
+        <textarea id="smartText" rows="7" class="import-paste" placeholder="hablar - 说话&#10;mañana，明天&#10;¿Cómo estás? | 你好吗？&#10;tomar el café = 喝咖啡"></textarea>
+        <div class="smart-actions"><button type="button" class="btn btn-primary" id="btnSmartRecognize">自动识别 →</button></div>
+        <div id="smartPreview" class="smart-preview" hidden></div>
+        <div class="smart-note">识别后默认进<b>释义池</b>（文章点词可查、不复习）；勾选「加入词库」的才会开始复习。</div>
+        <div class="form-actions"><button type="button" class="btn btn-outline" data-close>取消</button><button type="button" class="btn btn-primary" id="btnSmartSave" hidden>保存全部</button></div>
+      </div>
     </div>
   </div>
 
@@ -341,10 +374,11 @@
         <p><b>3. 下一张：</b>翻到含义面后，卡片下方有醒目的<b>「下一张 →」</b>按钮，点它继续下一个词；想再看词句可点「返回词句」。核对完含义再进入下一张，记得更牢。</p>
         <p><b>4. 完成后：</b>当天计划的词学完后会出现完成页，显示本轮已学数量。可选择「继续学习」（提前复习未到期的词）、「返回首页」或「去词库添加新词」。</p>
         <p><b>5. 规律：</b>「忘记」会在 1 分钟、10 分钟、1 小时后再次出现；选「一般 / 简单」按间隔逐次拉长。连续答对 5 次成为「已记住」。</p>
-        <p><b>6. 词库：</b>可搜索、筛选、编辑、删除，也能多选批量处理。想在电脑上整理词表，可在「我的 → 批量导入词表」导入 Excel / CSV。</p>
+        <p><b>6. 词库：</b>可搜索、筛选、编辑、删除，也能多选批量处理。「待学习 / 已记住」是要背的词；「释义池」只用来查意思、不参加复习。想背释义池里的词，可单独加入词库。</p>
         <p><b>7. 发音：</b>在「我的 → 发音语言」选好语言（如西班牙语），再用「试听」确认。首次使用外语请在手机系统里下载对应语音。</p>
-        <p><b>8. 文章精读：</b>底部「文章」Tab 粘贴西语美文（一行一句或整段自动分句），逐句填译文和备注。点原文里的单词 → 添加注释（自动高亮并出现在「本文单词」）、手动填译文、加入词库、朗读、复制；长按或拖选可取短语整句。点「📖 本文单词」可快速定位到注释过的词。有注释的词点「加入词库」可一键入库，无需再编辑。</p>
-        <p><b>9. 备份：</b>在「我的」导出 JSON（含卡片和文章），换手机时在同一页面恢复即可。</p>
+        <p><b>8. 智能识别：</b>在「我的 → 智能识别粘贴」或「词库 → ✨ 智能识别」，把一堆「单词/句子 + 中文释义」贴进去（每行一条，用 -、：、|、逗号或 Tab 隔开；也可先词后义分两块），点「自动识别」后逐条核对、可改可删。<b>默认只进释义池，不增加复习负担</b>；想背哪条就勾上「加入词库」。认识的可在文章里点词选「认识，不再提示」。</p>
+        <p><b>9. 文章精读：</b>底部「文章」Tab 粘贴西语美文（一行一句或整段自动分句），逐句填译文和备注。<b>点任意单词/短语会直接弹出词库或释义池里已有的含义</b>（像多邻国那样）；也可以添加注释、手动填译文、加入词库、朗读、复制。动词变位请在词条的「词形补充」里写上原形和各变位（如 hablar；hablé；hablando），这样文中出现变位也能查到。长按或拖选可取短语整句。点「📖 本文单词」可快速定位到注释过的词。</p>
+        <p><b>10. 备份：</b>在「我的」导出 JSON（含卡片、释义池和文章），换手机时在同一页面恢复即可。</p>
         <p class="help-tip">小提示：电脑上可用数字键 1/2/3 直接选难度并翻面。</p>
       </div>
     </div>
@@ -366,6 +400,7 @@
 <script src="review.js"></script>
 <script src="importer.js"></script>
 <script src="ui.js"></script>
+<script src="smartimport.js"></script>
 <script src="articles.js"></script>
 <script src="app.js"></script>
 </body>

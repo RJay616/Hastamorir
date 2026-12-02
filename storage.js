@@ -5,7 +5,8 @@ window.ShiciStorage = (function () {
   const CARDS_KEY = 'shici.cards.v1';
   const SETTINGS_KEY = 'shici.settings.v1';
   const ARTICLES_KEY = 'shici.articles.v1';
-  const SCHEMA_VERSION = 2;
+  const LEXICON_KEY = 'shici.lexicon.v1';   // 释义池：只供文章点词查释义，不进复习
+  const SCHEMA_VERSION = 3;
 
   const DEFAULT_SETTINGS = {
     dailyLimit: 0,        // 0 表示不限制（库里所有新词）
@@ -186,15 +187,100 @@ window.ShiciStorage = (function () {
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
 
+  /* ---------- 释义池（v1.7）---------- */
+  /** 词条结构：front/back 必填；extra 可写动词变位等多个词形；known=已认识（文章不再高亮提示） */
+  function normalizeLexiconEntry(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const front = String(raw.front || raw.word || '').trim();
+    const back = String(raw.back || raw.meaning || '').trim();
+    if (!front || !back) return null;
+    const now = Date.now();
+    return {
+      id: String(raw.id || uid()),
+      front,
+      back,
+      extra: String(raw.extra || '').trim(),
+      known: raw.known === true,
+      source: String(raw.source || 'smart'),
+      createdAt: Number(raw.createdAt) > 0 ? Number(raw.createdAt) : now,
+      updatedAt: Number(raw.updatedAt) > 0 ? Number(raw.updatedAt) : now
+    };
+  }
+
+  function loadLexicon() {
+    if (!storageAvailable()) return [];
+    try {
+      const raw = JSON.parse(localStorage.getItem(LEXICON_KEY) || '[]');
+      if (!Array.isArray(raw)) return [];
+      return raw.map(normalizeLexiconEntry).filter(Boolean);
+    } catch (e) {
+      console.warn('[拾词] 读取释义池失败', e);
+      return [];
+    }
+  }
+
+  function saveLexicon(entries) {
+    if (!storageAvailable()) return false;
+    try {
+      localStorage.setItem(LEXICON_KEY, JSON.stringify(entries));
+      return true;
+    } catch (e) {
+      console.error('[拾词] 保存释义池失败', e);
+      return false;
+    }
+  }
+
+  /** 短语级规范化：去变音、小写、折叠空白，用于整句/短语匹配 */
+  function phraseKey(text) {
+    return wordKey(String(text || '').replace(/\s+/g, ' ').trim());
+  }
+
+  /** 从「词形补充」里抽出拉丁字母词形（hablar / hablé / hablando 等），供变位匹配 */
+  function extraForms(extra) {
+    const out = [];
+    const tokens = String(extra || '').match(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’\-]*/g) || [];
+    tokens.forEach((t) => {
+      const k = phraseKey(t);
+      if (k && k.length >= 2 && out.indexOf(k) < 0) out.push(k);
+    });
+    return out;
+  }
+
+  /**
+   * 文章点词查释义：先查词库卡片（front 精确 → extra 变位），再查释义池。
+   * @returns {{source:'card'|'lexicon', front:string, back:string, extra:string, known:boolean, viaForm:boolean}|null}
+   */
+  function lookupMeaning(text, cards, lexicon) {
+    const key = phraseKey(text);
+    if (!key) return null;
+    const mk = (source, item, viaForm) => ({
+      source, front: item.front, back: item.back, extra: item.extra || '',
+      known: source === 'lexicon' ? !!item.known : false,
+      viaForm: !!viaForm
+    });
+    const list1 = Array.isArray(cards) ? cards : [];
+    const list2 = Array.isArray(lexicon) ? lexicon : [];
+    // 1) 词库 front 精确匹配
+    for (const c of list1) if (phraseKey(c.front) === key) return mk('card', c, false);
+    // 2) 词库 extra 词形/变位匹配
+    for (const c of list1) if (c.extra && extraForms(c.extra).indexOf(key) >= 0) return mk('card', c, true);
+    // 3) 释义池 front 精确匹配
+    for (const e of list2) if (phraseKey(e.front) === key) return mk('lexicon', e, false);
+    // 4) 释义池 extra 词形匹配
+    for (const e of list2) if (e.extra && extraForms(e.extra).indexOf(key) >= 0) return mk('lexicon', e, true);
+    return null;
+  }
+
   /** 生成备份 JSON 字符串 */
-  function exportData(cards, settings, articles) {
+  function exportData(cards, settings, articles, lexicon) {
     return JSON.stringify({
       app: '拾词',
       schemaVersion: SCHEMA_VERSION,
       exportedAt: new Date().toISOString(),
       settings: settings || loadSettings(),
       cards: cards || loadCards(),
-      articles: articles || loadArticles()
+      articles: articles || loadArticles(),
+      lexicon: lexicon || loadLexicon()
     }, null, 2);
   }
 
@@ -249,13 +335,25 @@ window.ShiciStorage = (function () {
       saveArticles(Array.from(aMap.values()));
     }
 
-    return { ok: true, added, updated, articlesAdded, articlesUpdated, settings, error: '' };
+    // 释义池：兼容旧备份（无 lexicon 字段时保留本机现有释义池）
+    let lexiconAdded = 0, lexiconUpdated = 0;
+    if (Array.isArray(parsed.lexicon)) {
+      const lMap = new Map(loadLexicon().map((e) => [e.id, e]));
+      parsed.lexicon.map(normalizeLexiconEntry).filter(Boolean).forEach((e) => {
+        if (lMap.has(e.id)) lexiconUpdated++; else lexiconAdded++;
+        lMap.set(e.id, e);
+      });
+      saveLexicon(Array.from(lMap.values()));
+    }
+
+    return { ok: true, added, updated, articlesAdded, articlesUpdated, lexiconAdded, lexiconUpdated, settings, error: '' };
   }
 
   function clearAll() {
     try {
       localStorage.removeItem(CARDS_KEY);
       localStorage.removeItem(ARTICLES_KEY);
+      localStorage.removeItem(LEXICON_KEY);
       return true;
     } catch (e) {
       return false;
@@ -286,6 +384,11 @@ window.ShiciStorage = (function () {
     loadArticles,
     saveArticles,
     normalizeArticle,
+    loadLexicon,
+    saveLexicon,
+    normalizeLexiconEntry,
+    lookupMeaning,
+    phraseKey,
     splitSentences,
     wordKey,
     exportData,

@@ -7,6 +7,7 @@
   const U = window.ShiciUI;
 
   let cards = [];
+  let lexicon = [];   // 释义池：只供查释义，不参加复习
   let settings = Object.assign({}, S.DEFAULT_SETTINGS);
   let queue = null;
   let session = [];
@@ -25,6 +26,7 @@
   function getCurrentCard() { return currentId ? getCard(currentId) : null; }
 
   function filteredWords() {
+    if (wordTab === 'lexicon') return lexicon.slice().sort((a, b) => b.createdAt - a.createdAt);
     const mastered = wordTab === 'mastered';
     let list = cards.filter((c) => mastered ? R.isMastered(c) : !R.isMastered(c));
     const q = searchText.toLowerCase();
@@ -40,9 +42,15 @@
   function renderAll() {
     queue = R.buildQueue(cards, settings);
     U.updateStats({ queue, cards });
+    const lexCount = document.getElementById('tabLexiconCount');
+    if (lexCount) lexCount.textContent = lexicon.length;
     U.renderRecent(cards.slice().sort((a, b) => b.createdAt - a.createdAt));
     U.renderWords(filteredWords(),
-      wordTab === 'mastered' ? '还没有已记住的词，坚持复习后会自动来到这里' : '这里还没有卡片，点「添加新词」开始收集吧');
+      wordTab === 'lexicon' ? '释义池还是空的。在「我的 → 智能识别粘贴」批量加入，或在文章里给词加注释时留意。'
+        : wordTab === 'mastered' ? '还没有已记住的词，坚持复习后会自动来到这里'
+          : '这里还没有卡片，点「添加新词」开始收集吧', wordTab);
+    const intro = document.getElementById('lexiconIntro');
+    if (intro) intro.hidden = wordTab !== 'lexicon';
     U.clearSelection();
   }
 
@@ -138,9 +146,11 @@
     }
   }
 
-  /** 文章里已有注释：一键入库，不打开编辑框 */
+  /** 文章里已有注释/释义：一键入库，不打开编辑框 */
   function onAddFromArticle(values) {
     const now = Date.now();
+    const dup = cards.find((c) => S.phraseKey(c.front) === S.phraseKey(values.front));
+    if (dup) { U.toast('词库里已经有「' + values.front.slice(0, 16) + '」了'); return; }
     cards.unshift({
       id: S.uid(), front: values.front, back: values.back, extra: values.extra || '', context: values.context || '',
       ease: 2.5, interval: 0, repetitions: 0, nextReview: now, level: 0,
@@ -149,6 +159,94 @@
     });
     save(); renderAll();
     U.toast('已加入词库：' + values.front.slice(0, 20));
+  }
+
+  /* ---------- 释义池（v1.7）---------- */
+  function saveLex() { S.saveLexicon(lexicon); }
+
+  /** 文章里点词 → 标记认识：以后该词不再高亮提示 */
+  function onMarkKnown(text) {
+    const key = S.phraseKey(text);
+    const entry = lexicon.find((e) => S.phraseKey(e.front) === key);
+    if (!entry) {
+      // 词库里的词也支持标记：把词形写进释义池，标记为认识，用来抑制文章提示
+      const card = cards.find((c) => S.phraseKey(c.front) === key);
+      if (!card) { U.toast('这个词还不在词库或释义池里'); return; }
+      lexicon.unshift({ id: S.uid(), front: card.front, back: card.back, extra: card.extra || '', known: true, source: 'manual', createdAt: Date.now(), updatedAt: Date.now() });
+    } else entry.known = true;
+    saveLex();
+    U.toast('已标记为认识，文章里不再高亮提示');
+    if (window.ShiciArticles && window.ShiciArticles.hasDetail()) window.ShiciArticles.renderDetail();
+  }
+
+  function onLexiconDelete(id) {
+    const entry = lexicon.find((e) => e.id === id);
+    if (!entry) return;
+    U.confirm('删除释义', '确定从释义池删除「' + entry.front.slice(0, 24) + '」吗？', () => {
+      lexicon = lexicon.filter((e) => e.id !== id);
+      saveLex(); renderAll(); U.toast('已删除');
+    });
+  }
+
+  function onLexiconKnown(id) {
+    const entry = lexicon.find((e) => e.id === id);
+    if (!entry) return;
+    entry.known = !entry.known;
+    saveLex(); renderAll();
+    U.toast(entry.known ? '已标记为认识' : '已取消认识标记');
+    if (window.ShiciArticles && window.ShiciArticles.hasDetail()) window.ShiciArticles.renderDetail();
+  }
+
+  function onLexiconAdd(id) {
+    const entry = lexicon.find((e) => e.id === id);
+    if (!entry) return;
+    const now = Date.now();
+    cards.unshift({
+      id: S.uid(), front: entry.front, back: entry.back, extra: entry.extra || '', context: '',
+      ease: 2.5, interval: 0, repetitions: 0, nextReview: now, level: 0,
+      shortReviewAt: 0, shortStep: 0, firstStudiedAt: 0, lastStudiedAt: 0,
+      createdAt: now, updatedAt: now
+    });
+    lexicon = lexicon.filter((e) => e.id !== id);
+    save(); saveLex(); renderAll();
+    U.toast('已加入词库，开始复习：' + entry.front.slice(0, 16));
+  }
+
+  /** 智能识别保存：默认进释义池；勾选的进词库；按词形去重 */
+  function onSmartSave(payload) {
+    const lexDrafts = Array.isArray(payload.lexicon) ? payload.lexicon : [];
+    const cardDrafts = Array.isArray(payload.cards) ? payload.cards : [];
+    if (!lexDrafts.length && !cardDrafts.length) { U.toast('没有可保存的词条'); return false; }
+    const now = Date.now();
+    const vocabKeys = new Set(cards.map((c) => S.phraseKey(c.front)));
+    const lexKeys = new Set(lexicon.map((e) => S.phraseKey(e.front)));
+    let lexAdded = 0, cardAdded = 0, skipped = 0;
+
+    cardDrafts.forEach((d) => {
+      const k = S.phraseKey(d.front);
+      if (vocabKeys.has(k)) { skipped++; return; }
+      vocabKeys.add(k);
+      cards.unshift({
+        id: S.uid(), front: d.front, back: d.back, extra: d.extra || '', context: d.context || '',
+        ease: 2.5, interval: 0, repetitions: 0, nextReview: now, level: 0,
+        shortReviewAt: 0, shortStep: 0, firstStudiedAt: 0, lastStudiedAt: 0,
+        createdAt: now + cardAdded, updatedAt: now + cardAdded
+      });
+      cardAdded++;
+    });
+    lexDrafts.forEach((d) => {
+      const k = S.phraseKey(d.front);
+      if (vocabKeys.has(k) || lexKeys.has(k)) { skipped++; return; }
+      lexKeys.add(k);
+      lexicon.unshift({
+        id: S.uid(), front: d.front, back: d.back, extra: d.extra || '', known: false,
+        source: 'smart', createdAt: now + lexAdded, updatedAt: now + lexAdded
+      });
+      lexAdded++;
+    });
+    save(); saveLex(); renderAll();
+    U.toast('释义池 +' + lexAdded + '，词库 +' + cardAdded + (skipped ? '，跳过重复 ' + skipped : ''));
+    return true;
   }
 
   /** 文章里未注释：打开添加框，预填词句与出处 */
@@ -230,7 +328,7 @@
   function onExport() {
     const d = new Date();
     const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
-    const json = S.exportData(cards, settings, window.ShiciArticles.getArticles());
+    const json = S.exportData(cards, settings, window.ShiciArticles.getArticles(), lexicon);
     S.downloadJSON('shici-backup-' + stamp + '.json', json);
     settings.lastBackupAt = Date.now();
     S.saveSettings(settings);
@@ -245,13 +343,14 @@
       const result = S.importData(String(e.target.result));
       if (!result.ok) { U.toast('恢复失败：' + result.error); return; }
       cards = S.loadCards();
+      lexicon = S.loadLexicon();
       settings = S.loadSettings();
       queue = R.buildQueue(cards, settings);
       session = []; sessionIndex = 0; currentId = null;
       U.fillSettings(settings);
       renderAll();
       window.ShiciArticles.reload();
-      U.toast('恢复成功：新增 ' + result.added + ' 张卡片、' + (result.articlesAdded || 0) + ' 篇文章');
+      U.toast('恢复成功：卡片 +' + result.added + '、释义池 +' + (result.lexiconAdded || 0) + '、文章 +' + (result.articlesAdded || 0));
     };
     reader.onerror = () => U.toast('读取文件失败');
     reader.readAsText(file, 'utf-8');
@@ -291,7 +390,7 @@
   function onClearAll() {
     U.confirm('清空全部数据', '这将删除本机所有卡片，且无法恢复。确定继续吗？建议先导出备份。', () => {
       if (!S.clearAll()) { U.toast('清空失败'); return; }
-      cards = []; session = []; sessionIndex = 0; currentId = null;
+      cards = []; lexicon = []; session = []; sessionIndex = 0; currentId = null;
       settings = Object.assign({}, S.DEFAULT_SETTINGS);
       S.saveSettings(settings);
       queue = R.buildQueue(cards, settings);
@@ -304,14 +403,23 @@
 
   function init() {
     cards = S.loadCards();
+    lexicon = S.loadLexicon();
     settings = S.loadSettings();
     U.setTheme(settings.theme);
     U.fillSettings(settings);
 
     window.ShiciArticles.init(Object.assign(articleHooks, {
       getSettings: () => settings,
-      onAddFromArticle, onPrefillAdd
+      getCards: () => cards,
+      getLexicon: () => lexicon,
+      onAddFromArticle, onPrefillAdd, onMarkKnown
     }));
+
+    window.ShiciSmartImport.init({
+      getCards: () => cards,
+      getLexicon: () => lexicon,
+      onSave: onSmartSave
+    });
 
     U.init({
       onSubmit, onDelete, onBatchDelete, onBatchMastered,
@@ -321,13 +429,15 @@
       onSearch: (q) => { searchText = q; U.renderWords(filteredWords()); U.clearSelection(); },
       onFilter: (v) => { filterValue = v; U.renderWords(filteredWords()); U.clearSelection(); },
       onTab: (t) => {
-        wordTab = t; U.clearSelection();
-        U.renderWords(filteredWords(), t === 'mastered' ? '还没有已记住的词' : '这里还没有卡片');
+        wordTab = t; U.clearSelection(); renderAll();
       },
-      onRefreshList: () => U.renderWords(filteredWords()),
+      onRefreshList: () => U.renderWords(filteredWords(), '', wordTab),
       onSettingChange, onExport, onImport, onClearAll,
       onImportCards: addImportedCards, onImportFile: onImportTableFile,
       getCard, getCurrentCard,
+      getLexicon: () => lexicon,
+      getLexiconEntry: (id) => lexicon.find((e) => e.id === id),
+      onLexiconAdd, onLexiconKnown, onLexiconDelete,
       getSettings: () => settings
     });
 

@@ -77,12 +77,14 @@ window.ShiciArticles = (function () {
       if (!selectedWord) return;
       const a = current(); if (!a) return;
       const anno = a.annotations[selectedWord.key];
+      const hit = selectedWord.hit || findMeaning(selectedWord.text);
       U.closeModal('modalWordAction');
-      if (anno && anno.meaning) {
+      const meaning = (anno && anno.meaning) || (hit && hit.back);
+      if (meaning) {
         H.onAddFromArticle && H.onAddFromArticle({
           front: selectedWord.text,
-          back: anno.meaning,
-          extra: '',
+          back: meaning,
+          extra: hit && hit.extra ? hit.extra : '',
           context: '《' + a.title + '》'
         });
       } else {
@@ -91,6 +93,12 @@ window.ShiciArticles = (function () {
           context: '《' + a.title + '》'
         });
       }
+    });
+    $('actMarkKnown').addEventListener('click', () => {
+      if (!selectedWord) return;
+      const text = selectedWord.text;
+      U.closeModal('modalWordAction');
+      if (H.onMarkKnown) H.onMarkKnown(text);
     });
     $('actSpeakWord').addEventListener('click', () => {
       if (!selectedWord) return;
@@ -204,7 +212,9 @@ window.ShiciArticles = (function () {
         if (!w.isWord) return esc(w.text);
         const key = S.wordKey(w.text);
         const anno = a.annotations[key];
-        return '<span class="article-word' + (anno ? ' annotated' : '') + '" data-key="' + esc(key) + '" data-sid="' + esc(s.id) + '" data-text="' + esc(w.text) + '">' + esc(w.text) + '</span>';
+        const known = S.lookupMeaning(w.text, H.getCards && H.getCards(), H.getLexicon && H.getLexicon());
+        const cls = (anno ? ' annotated' : '') + (known ? ' in-vocab' : '') + (known && known.known ? ' is-known' : '');
+        return '<span class="article-word' + cls + '" data-key="' + esc(key) + '" data-sid="' + esc(s.id) + '" data-text="' + esc(w.text) + '">' + esc(w.text) + '</span>';
       }).join('');
       return '<div class="sentence-card" data-sid="' + esc(s.id) + '">' +
         '<div class="sentence-no">' + (i + 1) + '</div>' +
@@ -268,18 +278,41 @@ window.ShiciArticles = (function () {
     return out;
   }
 
+  /** 先查词库卡片，再查释义池（含动词变位），返回统一结构 */
+  function findMeaning(text) {
+    return S.lookupMeaning(text, H.getCards && H.getCards(), H.getLexicon && H.getLexicon());
+  }
+
   function selectWord(text, key, sentenceId) {
-    selectedWord = { text, key, sentenceId };
+    const hit = findMeaning(text);
+    selectedWord = { text, key, sentenceId, hit };
     $('wordActionTitle').textContent = text.length > 24 ? text.slice(0, 24) + '…' : text;
     $('wordActionQuote').textContent = text;
+
+    // 像多邻国一样，点词先显示已有含义
+    const card = $('wordMeaningCard');
+    if (hit) {
+      card.hidden = false;
+      $('wordMeaningSource').textContent = hit.source === 'card' ? '词库释义' : '释义池释义';
+      $('wordMeaningTag').textContent = hit.viaForm ? '词形匹配' : (hit.known ? '已认识' : '');
+      $('wordMeaningText').textContent = hit.back;
+      const ex = $('wordMeaningExtra');
+      if (hit.extra) { ex.textContent = '🔤 ' + hit.extra; ex.hidden = false; } else ex.hidden = true;
+      $('actMarkKnown').hidden = !(hit.source === 'lexicon' && !hit.known);
+    } else {
+      card.hidden = true;
+      $('actMarkKnown').hidden = true;
+    }
+
     const a = current();
     const anno = a && a.annotations[key];
     $('actAnnotate').querySelector('b').textContent = anno ? '编辑注释' : '添加注释';
     $('actAnnotate').querySelector('small').textContent = anno
       ? '当前：' + anno.meaning.slice(0, 40) + (anno.meaning.length > 40 ? '…' : '')
       : '保存后在原文高亮，并出现在「本文单词」';
-    $('actAddToWords').querySelector('small').textContent = anno && anno.meaning
-      ? '直接用「' + anno.meaning.slice(0, 24) + '」作含义，一键入库'
+    const meaning = (anno && anno.meaning) || (hit && hit.back);
+    $('actAddToWords').querySelector('small').textContent = meaning
+      ? '直接用「' + meaning.slice(0, 24) + '」作含义，一键入库'
       : '打开添加框，词句已预填，补含义即可';
     U.openModal('modalWordAction');
   }

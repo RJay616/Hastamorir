@@ -121,32 +121,66 @@ window.ShiciUI = (function () {
       '</article>';
   }
 
-  function bindList(container) {
+  /** 释义池条目：不显示复习状态，提供「加入词库 / 认识 / 删除」 */
+  function lexiconItemHTML(e) {
+    return '' +
+      '<article class="card-item lexicon-item" data-id="' + esc(e.id) + '">' +
+        '<div class="card-body">' +
+          '<div class="card-top">' +
+            '<span class="card-level lexicon-tag">释义池</span>' +
+            '<span class="card-status">' + (e.known ? '已认识' : '点词可查') + '</span>' +
+          '</div>' +
+          '<h3 class="card-front">' + esc(e.front) + '</h3>' +
+          '<p class="card-back">' + esc(e.back) + '</p>' +
+          (e.extra ? '<p class="card-extra">🔤 ' + esc(e.extra) + '</p>' : '') +
+          '<div class="card-meta">' +
+            '<span class="meta-time">' + (e.source === 'smart' ? '智能识别' : '手动添加') + '</span>' +
+            '<div class="meta-actions">' +
+              '<button class="mini-btn js-speak" title="朗读">🔊</button>' +
+              '<button class="mini-btn js-lex-add" title="加入词库" style="color:var(--accent);font-weight:700">＋</button>' +
+              '<button class="mini-btn js-lex-known" title="标记认识">' + (e.known ? '↺' : '✓') + '</button>' +
+              '<button class="mini-btn js-del" title="删除">🗑</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</article>';
+  }
+
+  function bindList(container, mode) {
     container.querySelectorAll('.card-item').forEach((item) => {
       const id = item.dataset.id;
       const check = item.querySelector('.js-check');
-      check.addEventListener('change', () => {
+      if (check) check.addEventListener('change', () => {
         if (check.checked) selected.add(id); else selected.delete(id);
         updateBatchBar();
       });
       item.querySelector('.js-speak').addEventListener('click', () => {
-        const card = H.getCard && H.getCard(id);
         const s = H.getSettings && H.getSettings();
-        if (card) speak(card.front, s && s.voiceURI);
+        const entry = mode === 'lexicon'
+          ? (H.getLexiconEntry && H.getLexiconEntry(id))
+          : (H.getCard && H.getCard(id));
+        if (entry) speak(entry.front, s && s.voiceURI);
       });
-      item.querySelector('.js-edit').addEventListener('click', () => H.onEdit && H.onEdit(id));
-      item.querySelector('.js-del').addEventListener('click', () => H.onDelete && H.onDelete(id));
+      const edit = item.querySelector('.js-edit');
+      if (edit) edit.addEventListener('click', () => H.onEdit && H.onEdit(id));
+      const add = item.querySelector('.js-lex-add');
+      if (add) add.addEventListener('click', () => H.onLexiconAdd && H.onLexiconAdd(id));
+      const known = item.querySelector('.js-lex-known');
+      if (known) known.addEventListener('click', () => H.onLexiconKnown && H.onLexiconKnown(id));
+      item.querySelector('.js-del').addEventListener('click', () =>
+        mode === 'lexicon' ? (H.onLexiconDelete && H.onLexiconDelete(id)) : (H.onDelete && H.onDelete(id)));
     });
   }
 
-  function renderWords(cards, emptyText) {
+  function renderWords(cards, emptyText, mode) {
     const list = $('wordList');
     if (!cards.length) {
       list.innerHTML = '<div class="list-empty">' + esc(emptyText || '还没有卡片') + '</div>';
+      $('batchBar').hidden = true;
       return;
     }
-    list.innerHTML = cards.map((c) => cardItemHTML(c)).join('');
-    bindList(list);
+    list.innerHTML = cards.map((c) => mode === 'lexicon' ? lexiconItemHTML(c) : cardItemHTML(c)).join('');
+    bindList(list, mode);
   }
 
   function renderRecent(cards) {
@@ -540,7 +574,7 @@ window.ShiciUI = (function () {
 
   return {
     init, $, toast, closeModal, openModal, confirm, switchPage, updateStats,
-    renderWords, renderRecent, updateBatchBar, clearSelection,
+    renderWords, renderRecent, updateBatchBar, clearSelection, getSelected,
     setCard, flipCard, revealAnswer, isFlipped, showNextButton, showReviewEmpty, openEditor, openLimit, getEditorValues,
     showImportPreview, loadVoices, speak, fillSettings, setTheme, esc
   };
