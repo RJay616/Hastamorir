@@ -64,6 +64,13 @@ window.ShiciUI = (function () {
     }
   }
 
+  /** 切换词库页的 Tab 高亮（供首页「已记住」统计卡直达使用） */
+  function setWordTab(t) {
+    document.querySelectorAll('#wordTabs .tab').forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.tab === t);
+    });
+  }
+
   function updateStats(state) {
     const q = state.queue, cards = state.cards;
     const mastered = cards.filter((c) => R.isMastered(c)).length;
@@ -418,6 +425,9 @@ window.ShiciUI = (function () {
     document.querySelectorAll('[data-go]').forEach((el) => {
       el.addEventListener('click', () => H.onNav && H.onNav(el.dataset.go));
     });
+    document.querySelectorAll('[data-stat]').forEach((el) => {
+      el.addEventListener('click', () => H.onStat && H.onStat(el.dataset.stat));
+    });
 
     $('heroStartBtn').addEventListener('click', () => H.onNav && H.onNav('study'));
     $('quickAdd').addEventListener('click', () => { clearSelection(); openEditor(null); });
@@ -579,7 +589,7 @@ window.ShiciUI = (function () {
   }
 
   return {
-    init, $, toast, closeModal, openModal, confirm, switchPage, updateStats,
+    init, $, toast, closeModal, openModal, confirm, switchPage, updateStats, setWordTab,
     renderWords, renderRecent, updateBatchBar, clearSelection, getSelected,
     setCard, flipCard, revealAnswer, isFlipped, showNextButton, showReviewEmpty, openEditor, openLimit, getEditorValues,
     showImportPreview, loadVoices, speak, fillSettings, setTheme, esc

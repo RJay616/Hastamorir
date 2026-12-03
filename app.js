@@ -56,6 +56,8 @@
 
   function startSession(mode) {
     if (mode === 'newRemain') session = queue.newCardsRemain.slice();
+    else if (mode === 'due') session = queue.dueCards.slice();
+    else if (mode === 'new') session = queue.newCardsAllowed.slice();
     else if (mode === 'all') {
       const seen = new Set();
       session = queue.recommended.concat(queue.extraCards).filter((c) => {
@@ -117,10 +119,33 @@
     showNextCard();
   }
 
+  /** 首页统计卡直达：待复习 / 今日新词 / 已记住 */
+  function onStat(type) {
+    if (type === 'mastered') {
+      wordTab = 'mastered';
+      U.setWordTab('mastered');
+      onNav('words');
+      return;
+    }
+    // 待复习 / 今日新词：进入学习页，并强制按对应类别开始新一轮
+    queue = R.buildQueue(cards, settings);
+    const mode = type === 'new' ? 'new' : 'due';
+    const list = mode === 'new' ? queue.newCardsAllowed : queue.dueCards;
+    if (!list.length) {
+      U.toast(type === 'new' ? '今天的新词都学完了' : '暂时没有到期的复习卡片');
+      return;
+    }
+    newRemainUsed = false;
+    session = list.slice();
+    sessionIndex = 0;
+    onNav('study', { keepSession: true });
+    showNextCard();
+  }
+
   function onNav(target, opts) {
     page = target;
     U.switchPage(target, opts);
-    if (target === 'study') {
+    if (target === 'study' && !(opts && opts.keepSession)) {
       // 两个入口（首页「开始学习」/ 底部「学习」）统一走这里，保证每次进入都是干净、可继续的状态
       queue = R.buildQueue(cards, settings);
       if (session.length === 0 || sessionIndex >= session.length) {
@@ -431,7 +456,7 @@
       onSubmit, onDelete, onBatchDelete, onBatchMastered,
       onEdit: (id) => { editingId = id; U.openEditor(getCard(id)); },
       onFlip: () => U.flipCard(settings.autoSpeak, settings.voiceURI),
-      onFeedback, onNext, onContinue, onNav,
+      onFeedback, onNext, onContinue, onNav, onStat,
       onSearch: (q) => { searchText = q; U.renderWords(filteredWords()); U.clearSelection(); },
       onFilter: (v) => { filterValue = v; U.renderWords(filteredWords()); U.clearSelection(); },
       onTab: (t) => {

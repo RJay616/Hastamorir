@@ -488,3 +488,21 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .review-card { min-height: 170px; padding: 12px; }
   .empty-state { padding: 28px 14px; }
 }
+
+/* ===== v1.9：禁止双击放大 + 统计卡可点击样式 ===== */
+/* iOS Safari 会忽略 viewport 的 user-scalable=no，用 touch-action 才能真正禁掉双击缩放（双指缩放仍保留） */
+html, body { touch-action: manipulation; }
+button, a, input, select, textarea, .article-word, .card-item { touch-action: manipulation; }
+
+.stat-link {
+  appearance: none; -webkit-appearance: none;
+  font: inherit; color: inherit; text-align: left;
+  cursor: pointer; width: 100%;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.stat-link:active { transform: scale(.96); box-shadow: 0 2px 8px rgba(20,43,69,.16); }
+.stat-link small { color: var(--accent); font-weight: 600; }
+body.dark .stat-link small { color: #7fb4ff; }
+
+/* 测试池为空时按钮弱化但仍可点，点击给出引导 */
+.btn.btn-idle { opacity: .55; }

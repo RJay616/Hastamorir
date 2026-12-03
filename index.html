@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#142b45">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -20,7 +20,7 @@
     <div class="brand"><div class="brand-mark">拾</div><div><strong>拾词</strong><small>听到就记，忘了再练</small></div></div>
     <div class="topbar-actions">
       <button id="helpBtn" class="help-btn" type="button" title="使用说明" aria-label="使用说明">?</button>
-      <span class="version-badge">v1.8</span>
+      <span class="version-badge">v1.9</span>
     </div>
   </header>
 
@@ -35,9 +35,9 @@
       </div>
 
       <div class="stats-grid" id="statsGrid">
-        <article class="stat-card"><span>待复习</span><strong id="statDue">0</strong><small>张</small></article>
-        <article class="stat-card"><span>今日新词</span><strong id="statNewToday">0</strong><small>个</small></article>
-        <article class="stat-card"><span>已记住</span><strong id="statMastered">0</strong><small>个</small></article>
+        <button type="button" class="stat-card stat-link" data-stat="due" id="statCardDue"><span>待复习</span><strong id="statDue">0</strong><small>张 · 点此复习 →</small></button>
+        <button type="button" class="stat-card stat-link" data-stat="new" id="statCardNew"><span>今日新词</span><strong id="statNewToday">0</strong><small>个 · 点此学习 →</small></button>
+        <button type="button" class="stat-card stat-link" data-stat="mastered" id="statCardMastered"><span>已记住</span><strong id="statMastered">0</strong><small>个 · 点此查看 →</small></button>
       </div>
 
       <div class="section-heading"><h2>快捷入口</h2></div>
@@ -310,17 +310,14 @@
           <button class="btn btn-danger btn-outline" id="btnClearAll" type="button">清空全部数据</button>
         </div>
       </div>
-      <p class="version-note">拾词 v1.8 · 数据仅保存在本机浏览器</p>
+      <p class="version-note">拾词 v1.9 · 数据仅保存在本机浏览器</p>
     </section>
   </main>
 
   <!-- 底部导航 -->
   <nav class="bottom-nav" aria-label="主导航">
     <button class="nav-item active" data-go="home" type="button">
-      <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>首页</span>
-    </button>
-    <button class="nav-item" data-go="study" type="button">
-      <svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg><span>学习</span><span class="nav-badge" id="navBadge" hidden>0</span>
+      <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>首页</span><span class="nav-badge" id="navBadge" hidden>0</span>
     </button>
     <button class="nav-item" data-go="words" type="button">
       <svg viewBox="0 0 24 24"><path d="M4 5h6v6H4zm10 0h6v6h-6zM4 13h6v6H4zm10 0h6v6h-6z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>词库</span>
@@ -474,7 +471,7 @@
       <div class="modal-head"><h3 id="helpTitle">使用说明</h3><button class="icon-btn" data-close aria-label="关闭">✕</button></div>
       <div class="help-body">
         <p><b>1. 收集：</b>首页点「添加新词」，填单词/句子和含义，可选填动词原型（词形变化）和语境。保存后自动进入待学习。</p>
-        <p><b>2. 学习：</b>点「开始学习」进入复习。看词句<b>自己先回想</b>，然后直接在词句下方选「忘记 / 一般 / 简单」——<b>选完会自动翻到含义面</b>核对。新词第一次只有「忘记 / 一般」两档。</p>
+        <p><b>2. 学习：</b>点「开始学习」进入复习；也可以直接点首页的<b>「待复习 / 今日新词」</b>统计卡，分别只复习到期卡片、只学新词，「已记住」统计卡直达词库对应列表。看词句<b>自己先回想</b>，然后直接在词句下方选「忘记 / 一般 / 简单」——<b>选完会自动翻到含义面</b>核对。新词第一次只有「忘记 / 一般」两档。</p>
         <p><b>3. 下一张：</b>翻到含义面后，卡片下方有醒目的<b>「下一张 →」</b>按钮，点它继续下一个词；想再看词句可点「返回词句」。核对完含义再进入下一张，记得更牢。</p>
         <p><b>4. 完成后：</b>当天计划的词学完后会出现完成页，显示本轮已学数量。可选择「继续学习」（提前复习未到期的词）、「返回首页」或「去词库添加新词」。</p>
         <p><b>5. 规律：</b>答对的间隔依次是 <b>20 分钟 → 1 小时 → 1 天 → 2 天 → 6 天 → 15 天 → 31 天</b>；「简单」跨两级，「忘记」20 分钟后再来一遍。走完整个阶梯后标记「已记住」。</p>
@@ -483,7 +480,7 @@
         <p><b>8. 智能识别：</b>在「我的 → 智能识别粘贴」或「词库 → ✨ 智能识别」，把一堆「单词/句子 + 中文释义」贴进去（每行一条，用 -、：、|、逗号或 Tab 隔开；也可先词后义分两块），点「自动识别」后逐条核对、可改可删。<b>默认只进释义池，不增加复习负担</b>；想背哪条就勾上「加入词库」。认识的可在文章里点词选「认识，不再提示」。</p>
         <p><b>9. 文章精读：</b>底部「文章」Tab 粘贴西语美文（一行一句或整段自动分句），逐句填译文，还能写<b>语法讲解</b>（详情页单独显示、可复制）。<b>点任意单词/短语会直接弹出词库或释义池里已有的含义</b>（像多邻国那样）；也可以添加注释、手动填译文、加入词库、朗读、复制。动词变位请在词条的「词形补充」里写上原形和各变位（如 hablar；hablé；hablando），这样文中出现变位也能查到。长按或拖选可取短语整句。点「📖 本文单词」可快速定位到注释过的词。</p>
         <p><b>10. AI 解读：</b>在文章详情页点「✨ AI 解读」，复制弹窗里的提示词和原文，粘到 WorkBuddy 发送；再把 AI 回答整段粘回弹窗，点「填入文章」——逐句译文自动填入对应句子，语法讲解存进语法板块，三列词表自动送进智能识别框（默认不入库，勾选才进）。</p>
-        <p><b>11. 随机测试：</b>底部「测试」Tab，输入题数（如 20），选好范围和方向，系统从学过的词里随机抽题，中外互译随机出现。点「显示答案」后自评，结束显示正确率和错题回顾。</p>
+        <p><b>11. 随机测试：</b>底部「测试」Tab，输入题数（如 20），选好范围和方向，系统从学过的词里随机抽题，中外互译随机出现。点「显示答案」后自评，结束显示正确率和错题回顾。若还没有「已学过」的词，按钮仍可点，会提示你先学习或勾选「已记住 / 标记认识」。</p>
         <p><b>12. 备份：</b>在「我的」导出 JSON（含卡片、释义池和文章），换手机时在同一页面恢复即可。</p>
         <p class="help-tip">小提示：电脑上可用数字键 1/2/3 直接选难度并翻面。</p>
       </div>

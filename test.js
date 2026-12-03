@@ -54,16 +54,38 @@ window.ShiciTest = (function () {
     return out;
   }
 
-  function refreshPoolInfo() {
+  function refreshPoolInfo(quiet) {
     pool = buildPool();
-    $('testPoolInfo').textContent = '当前可选 ' + pool.length + ' 题' +
-      (pool.length === 0 ? '，请先在「学习」里学过几个词，或勾选「标记认识」' : '');
-    $('btnStartTest').disabled = pool.length === 0;
+    const btn = $('btnStartTest');
+    if (pool.length === 0) {
+      $('testPoolInfo').textContent = '当前可选 0 题 · 默认考「已学过」的词。可勾选「已记住 / 标记认识」，或先去学习页学几个词再来。';
+      // 不再禁用按钮：禁用后点击毫无反应，用户会以为按钮坏了。保留可点，点击时给出明确引导。
+      btn.disabled = false;
+      btn.classList.add('btn-idle');
+      btn.textContent = '开始测试 →';
+    } else {
+      $('testPoolInfo').textContent = '当前可选 ' + pool.length + ' 题';
+      btn.disabled = false;
+      btn.classList.remove('btn-idle');
+      btn.textContent = '开始测试 →';
+    }
   }
 
   function start() {
-    refreshPoolInfo();
-    if (!pool.length) { U.toast('还没有可测试的题目'); return; }
+    refreshPoolInfo(true);
+    if (!pool.length) {
+      // 兜底：若「已学过」范围为空但词库里有词，提示用户放宽范围；否则引导去学习
+      const cards = H.getCards ? H.getCards() : [];
+      const lexicon = H.getLexicon ? H.getLexicon() : [];
+      const knownCount = lexicon.filter((e) => e.known).length;
+      const msg = knownCount > 0
+        ? '还没有「已学过」的题，请勾选下方「标记认识」后再开始'
+        : (cards.length
+          ? '还没有「已学过」的题，请先去学习页学几个词，或勾选「标记认识」'
+          : '词库还是空的，请先添加几个词句再来测试');
+      U.toast(msg);
+      return;
+    }
     const n = Math.max(1, Math.min(500, parseInt($('testCount').value, 10) || 20));
     questions = shuffle(pool).slice(0, n).map((item) => {
       const dir = $('testDirection').value;
