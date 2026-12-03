@@ -46,19 +46,18 @@ window.ShiciArticles = (function () {
       const title = $('fieldArticleTitle').value.trim();
       const text = $('fieldArticleText').value.trim();
       if (!title || !text) { U.toast('标题和原文都要填写'); return; }
-      const sentences = S.splitSentences(text).map((o) => ({ id: S.uid(), original: o, translation: '' }));
-      const transLines = $('fieldArticleTranslation').value.replace(/\r\n?/g, '\n').split(/\n+/).map((s) => s.trim()).filter(Boolean);
-      sentences.forEach((s, i) => { if (transLines[i]) s.translation = transLines[i]; });
+      const sentences = S.splitSentences(text).map((o) => ({ id: S.uid(), original: o }));
+      const translationText = $('fieldArticleTranslation').value.trim();
       const grammar = $('fieldArticleGrammar').value.trim();
       const note = $('fieldArticleNote').value.trim();
       const now = Date.now();
       if (H.editingId) {
         articles = articles.map((a) => a.id === H.editingId
-          ? Object.assign({}, a, { title, originalText: text, sentences, grammar, note, updatedAt: now }) : a);
+          ? Object.assign({}, a, { title, originalText: text, translationText, sentences, grammar, note, updatedAt: now }) : a);
         currentId = H.editingId;
         U.toast('文章已更新');
       } else {
-        const article = S.normalizeArticle({ id: S.uid(), title, originalText: text, sentences, grammar, note, createdAt: now, updatedAt: now });
+        const article = S.normalizeArticle({ id: S.uid(), title, originalText: text, translationText, sentences, grammar, note, createdAt: now, updatedAt: now });
         articles.unshift(article);
         currentId = article.id;
         U.toast('文章已保存');
@@ -78,11 +77,14 @@ window.ShiciArticles = (function () {
       openWordInput('annotation', existing ? existing.meaning : '');
     });
     $('actTranslate').addEventListener('click', () => {
-      if (!selectedWord) return;
       const a = current(); if (!a) return;
-      const s = a.sentences.find((x) => x.id === selectedWord.sentenceId);
       U.closeModal('modalWordAction');
-      openWordInput('translation', s ? s.translation : '');
+      // v2.0：译文改为整段编辑，不再逐句对应
+      openWordInput('translation', a.translationText || '');
+    });
+    $('articleTranslationEdit').addEventListener('click', () => {
+      const a = current(); if (!a) return;
+      openWordInput('translation', a.translationText || '');
     });
     $('actAddToWords').addEventListener('click', () => {
       if (!selectedWord) return;
@@ -108,14 +110,15 @@ window.ShiciArticles = (function () {
     $('actMarkKnown').addEventListener('click', () => {
       if (!selectedWord) return;
       const text = selectedWord.text;
-      U.closeModal('modalWordAction');
+      // v2.0：标记认识后保持浮层，方便继续操作
       if (H.onMarkKnown) H.onMarkKnown(text);
+      if (selectedWord) selectWord(selectedWord.text, selectedWord.key, selectedWord.sentenceId);
     });
     $('actSpeakWord').addEventListener('click', () => {
       if (!selectedWord) return;
       const s = H.getSettings && H.getSettings();
+      // v2.0：朗读后不关闭浮层，可连续点多读几遍
       U.speak(selectedWord.text, s && s.voiceURI);
-      U.closeModal('modalWordAction');
     });
     $('actCopyWord').addEventListener('click', () => {
       if (!selectedWord) return;
@@ -134,16 +137,14 @@ window.ShiciArticles = (function () {
       e.preventDefault();
       const val = $('fieldWordInput').value.trim();
       if (!val) { U.toast('内容不能为空'); return; }
-      const a = current(); if (!a || !selectedWord) return;
+      const a = current(); if (!a) return;
       if (inputMode === 'annotation') {
+        if (!selectedWord) return;
         a.annotations[selectedWord.key] = { meaning: val, createdAt: Date.now() };
         U.toast('注释已保存');
       } else {
-        const s = a.sentences.find((x) => x.id === selectedWord.sentenceId);
-        if (s) {
-          s.translation = val;
-          U.toast('译文已保存');
-        }
+        a.translationText = val;
+        U.toast('译文已保存');
       }
       a.updatedAt = Date.now();
       save();
@@ -195,7 +196,7 @@ window.ShiciArticles = (function () {
     $('articleEditorTitle').textContent = article ? '编辑文章' : '新建文章';
     $('fieldArticleTitle').value = article ? article.title : '';
     $('fieldArticleText').value = article ? article.sentences.map((s) => s.original).join('\n') : '';
-    $('fieldArticleTranslation').value = article ? article.sentences.map((s) => s.translation).filter(Boolean).join('\n') : '';
+    $('fieldArticleTranslation').value = article ? (article.translationText || '') : '';
     $('fieldArticleGrammar').value = article ? (article.grammar || '') : '';
     $('fieldArticleNote').value = article ? article.note : '';
     U.openModal('modalArticleEditor');
@@ -222,27 +223,16 @@ window.ShiciArticles = (function () {
       $('articleNote').textContent = a.note;
     } else $('articleNoteBox').hidden = true;
 
-    const box = $('articleSentences');
-    box.innerHTML = a.sentences.map((s, i) => {
-      const words = tokenize(s.original);
-      const wordHTML = words.map((w) => {
-        if (!w.isWord) return esc(w.text);
-        const key = S.wordKey(w.text);
-        const anno = a.annotations[key];
-        const known = S.lookupMeaning(w.text, H.getCards && H.getCards(), H.getLexicon && H.getLexicon());
-        const cls = (anno ? ' annotated' : '') + (known ? ' in-vocab' : '') + (known && known.known ? ' is-known' : '');
-        return '<span class="article-word' + cls + '" data-key="' + esc(key) + '" data-sid="' + esc(s.id) + '" data-text="' + esc(w.text) + '">' + esc(w.text) + '</span>';
-      }).join('');
-      return '<div class="sentence-card" data-sid="' + esc(s.id) + '">' +
-        '<div class="sentence-no">' + (i + 1) + '</div>' +
-        '<div class="sentence-body">' +
-          '<p class="sentence-original">' + wordHTML + '</p>' +
-          '<p class="sentence-translation' + (s.translation ? '' : ' empty') + '" data-trans-for="' + esc(s.id) + '">' +
-            (s.translation ? esc(s.translation) : '＋ 点这里填写译文') +
-          '</p>' +
-        '</div>' +
-      '</div>';
-    }).join('');
+    // 译文整块显示（不再逐句对应）
+    const trBox = $('articleTranslationBox');
+    if (a.translationText) {
+      trBox.hidden = false;
+      $('articleTranslation').textContent = a.translationText;
+    } else trBox.hidden = true;
+
+    // 原文整段显示：词组优先匹配后逐词包 span
+    const box = $('articleOriginal');
+    box.innerHTML = renderOriginalHTML(a);
 
     box.querySelectorAll('.article-word').forEach((el) => {
       el.addEventListener('click', (e) => {
@@ -251,20 +241,98 @@ window.ShiciArticles = (function () {
         selectWord(el.dataset.text, el.dataset.key, el.dataset.sid);
       });
     });
-    // 点译文直接编辑该句译文
-    box.querySelectorAll('[data-trans-for]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const sid = el.dataset.transFor;
-        const s = a.sentences.find((x) => x.id === sid);
-        selectedWord = { text: '第 ' + (a.sentences.indexOf(s) + 1) + ' 句译文', key: '__sentence__', sentenceId: sid };
-        openWordInput('translation', s ? s.translation : '');
-      });
-    });
     // 拖选/长按取短语或整句
     box.addEventListener('mouseup', onSelection);
     box.addEventListener('touchend', onSelection, { passive: true });
 
     renderWordBank();
+  }
+
+  /** 收集可用于整段匹配的词条：词库/释义池里含空格的词组、句子 + 本文划选注释 */
+  function collectPhrases(a) {
+    const map = new Map();
+    const add = (front, back, source) => {
+      const k = S.phraseKey(front);
+      // 只收含空格的多词条目；单个词交给逐词匹配
+      if (!k || !/\s/.test(k) || k.length < 3) return;
+      if (!map.has(k)) map.set(k, { front, back, source });
+    };
+    (H.getCards && H.getCards() || []).forEach((c) => add(c.front, c.back, 'card'));
+    (H.getLexicon && H.getLexicon() || []).forEach((e) => add(e.front, e.back, 'lexicon'));
+    // 本文划选后保存的注释（key 含空格即为词组/句子）
+    Object.keys(a.annotations || {}).forEach((k) => {
+      if (/\s/.test(k) && a.annotations[k].meaning) map.set(k, { front: k, back: a.annotations[k].meaning, source: 'annotation' });
+    });
+    return map;
+  }
+
+  /** 词组优先：在整句里先找出能整段匹配的词组（长词优先），其余按单词切；保留标点空格 */
+  function tokenizeWithPhrases(text, phraseMap) {
+    const units = tokenize(text);
+    if (!phraseMap || !phraseMap.size) return units;
+    const cands = Array.from(phraseMap.keys())
+      .filter((k) => k.indexOf(' ') >= 0)
+      .sort((x, y) => y.length - x.length);
+    const wordIdx = [];
+    units.forEach((u, i) => { if (u.isWord) wordIdx.push(i); });
+
+    const out = [];
+    let wi = 0;
+    let cursor = 0;
+    while (wi < wordIdx.length) {
+      const firstIdx = wordIdx[wi];
+      let matched = null;
+      for (const pk of cands) {
+        const need = pk.split(/\s+/).length;
+        if (wi + need > wordIdx.length) continue;
+        const idxs = wordIdx.slice(wi, wi + need);
+        // 相邻词之间只能是空白（不能夹杂标点）
+        let ok = true;
+        for (let j = 0; j < need - 1; j++) {
+          const between = text.slice(units[idxs[j]].pos + units[idxs[j]].text.length, units[idxs[j + 1]].pos);
+          if (!/^\s+$/.test(between)) { ok = false; break; }
+        }
+        if (!ok) continue;
+        const joined = idxs.map((i) => units[i].text).join(' ');
+        if (S.phraseKey(joined) === pk) { matched = { pk, idxs, need }; break; }
+      }
+      if (matched) {
+        const firstU = units[matched.idxs[0]];
+        const lastU = units[matched.idxs[matched.idxs.length - 1]];
+        const from = firstU.pos;
+        const to = lastU.pos + lastU.text.length;
+        if (from > cursor) out.push({ text: text.slice(cursor, from), isWord: false });
+        out.push({ text: text.slice(from, to), isWord: true, isPhrase: true, key: matched.pk });
+        cursor = to;
+        wi += matched.need;
+      } else {
+        const u = units[firstIdx];
+        if (u.pos > cursor) out.push({ text: text.slice(cursor, u.pos), isWord: false });
+        out.push(u);
+        cursor = u.pos + u.text.length;
+        wi++;
+      }
+    }
+    if (cursor < text.length) out.push({ text: text.slice(cursor), isWord: false });
+    return out;
+  }
+
+  /** 生成整段原文 HTML：按句拼在一起，句间用空格，内部走词组优先切词 */
+  function renderOriginalHTML(a) {
+    const phraseMap = collectPhrases(a);
+    const cards = H.getCards && H.getCards();
+    const lexicon = H.getLexicon && H.getLexicon();
+    return a.sentences.map((s) => {
+      const units = tokenizeWithPhrases(s.original, phraseMap);
+      return units.map((w) => {
+        if (!w.isWord) return esc(w.text);
+        const key = w.key || S.wordKey(w.text);
+        const anno = a.annotations[key];
+        const known = S.lookupMeaning(w.text, cards, lexicon);
+        const cls = (w.isPhrase ? ' phrase' : '') + (anno ? ' annotated' : '') + (known ? ' in-vocab' : '') + (known && known.known ? ' is-known' : '');
+        return '<span class="article-word' + cls + '" data-key="' + esc(key) + '" data-sid="' + esc(s.id) + '" data-text="' + esc(w.text) + '">' + esc(w.text) + '</span>';
+      }).join('') + ' ';
+    }).join('');
   }
 
   function onSelection() {
@@ -282,16 +350,16 @@ window.ShiciArticles = (function () {
   }
 
   function tokenize(text) {
-    // 按词切分，保留标点；西语字母含变音符号
+    // 按词切分，保留标点；西语字母含变音符号。pos 为在原文中的起始字符位置
     const re = /([\u00C0-\u024F\u4e00-\u9fffA-Za-z][\u00C0-\u024F\u4e00-\u9fffA-Za-z'’\-]*)/g;
     const out = [];
     let last = 0, m;
     while ((m = re.exec(text)) !== null) {
-      if (m.index > last) out.push({ text: text.slice(last, m.index), isWord: false });
-      out.push({ text: m[0], isWord: true });
+      if (m.index > last) out.push({ text: text.slice(last, m.index), isWord: false, pos: last });
+      out.push({ text: m[0], isWord: true, pos: m.index });
       last = m.index + m[0].length;
     }
-    if (last < text.length) out.push({ text: text.slice(last), isWord: false });
+    if (last < text.length) out.push({ text: text.slice(last), isWord: false, pos: last });
     return out;
   }
 
@@ -428,15 +496,9 @@ window.ShiciArticles = (function () {
     const parsed = parseAiResult(text);
     if (!parsed) { U.toast('没找到三个部分的标记，请确认 AI 回答里保留【第一部分/第二部分/第三部分】'); return; }
 
-    // 译文：按归一化文本匹配句子；匹配不上则按顺序对应
-    let filled = 0;
-    const norm = (s) => S.wordKey(String(s).replace(/\s+/g, ' '));
-    parsed.translations.forEach((p, i) => {
-      const key = norm(p.original);
-      let target = a.sentences.find((s) => norm(s.original) === key);
-      if (!target && i < a.sentences.length) target = a.sentences[i];
-      if (target && p.translation) { target.translation = p.translation; filled++; }
-    });
+    // v2.0：译文不再逐句对应，直接把 AI 的译文按行拼成整段填入
+    const filled = parsed.translations.filter((p) => p.translation).length;
+    if (filled) a.translationText = parsed.translations.map((p) => p.translation).filter(Boolean).join('\n');
     if (parsed.grammar) a.grammar = parsed.grammar;
     a.updatedAt = Date.now();
     save();
@@ -469,7 +531,7 @@ window.ShiciArticles = (function () {
     box.querySelectorAll('.word-bank-item').forEach((item) => {
       item.addEventListener('click', () => {
         const key = item.dataset.key;
-        const targets = Array.from(document.querySelectorAll('#articleSentences .article-word'))
+        const targets = Array.from(document.querySelectorAll('#articleOriginal .article-word'))
           .filter((el) => el.dataset.key === key);
         if (!targets.length) return;
         const first = targets[0];

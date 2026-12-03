@@ -3,16 +3,16 @@ window.ShiciReview = (function () {
   'use strict';
 
   const DAY = 24 * 60 * 60 * 1000;
-  // v1.8 复习阶梯：20 分钟 → 1 小时 → 1 天 → 2 天 → 6 天 → 15 天 → 31 天
-  const LADDER_MS = [20 * 60 * 1000, 60 * 60 * 1000, 1 * DAY, 2 * DAY, 6 * DAY, 15 * DAY, 31 * DAY];
-  const LADDER_LABELS = ['20 分钟', '1 小时', '1 天', '2 天', '6 天', '15 天', '31 天'];
-  // 「忘记」后的短间隔队列：20 分钟 → 1 小时
+  // v2.0 常规复习阶梯：1 天 → 3 天 → 7 天 → 15 天 → 30 天
+  const LADDER_MS = [1 * DAY, 3 * DAY, 7 * DAY, 15 * DAY, 30 * DAY];
+  const LADDER_LABELS = ['1 天', '3 天', '7 天', '15 天', '30 天'];
+  // 「忘记」后的短间隔队列：20 分钟 → 1 小时（不走主阶梯，当天再练）
   const SHORT_INTERVALS = [20 * 60 * 1000, 60 * 60 * 1000];
 
-  /** 成功次数 → 阶梯索引（0~6） */
+  /** 成功次数 → 阶梯索引（0~4） */
   function stepOf(reps) { return Math.max(0, Math.min(LADDER_MS.length - 1, (reps || 1) - 1)); }
-  /** 成功次数 → 掌握度：走完 31 天那一级后（第 8 次）标记已记住 */
-  function levelOf(reps) { return reps >= 8 ? 5 : Math.min(4, Math.ceil((reps || 1) / 2)); }
+  /** 成功次数 → 掌握度：走完 30 天那一级后（第 6 次）标记已记住 */
+  function levelOf(reps) { return reps >= 6 ? 5 : Math.min(4, Math.ceil((reps || 1) / 2)); }
 
   function round2(n) { return Math.round(n * 100) / 100; }
   function isNew(card) { return card.level === 0 && !card.firstStudiedAt; }

@@ -105,7 +105,7 @@ window.ShiciStorage = (function () {
   }
 
   /* ---------- 文章精读 ---------- */
-  /** 规范文章结构：原文按句分段，每句含 original / translation；annotations 为词->释义映射 */
+  /** 规范文章结构：sentences 只存原文分句（供点词/划选），译文整段存 translationText；annotations 为词->释义映射 */
   function normalizeArticle(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const now = Date.now();
@@ -113,12 +113,17 @@ window.ShiciStorage = (function () {
     if (Array.isArray(raw.sentences)) {
       sentences = raw.sentences.map((s) => ({
         id: String(s.id || uid()),
-        original: String(s.original || '').trim(),
-        translation: String(s.translation || '').trim()
+        original: String(s.original || '').trim()
       })).filter((s) => s.original);
     }
     if (!sentences.length && raw.original) {
-      sentences = splitSentences(String(raw.original)).map((o) => ({ id: uid(), original: o, translation: '' }));
+      sentences = splitSentences(String(raw.original)).map((o) => ({ id: uid(), original: o }));
+    }
+    // v2.0：译文改为整段字段；旧备份里逐句 translation 迁移过来，避免丢失
+    let translationText = String(raw.translationText || '').trim();
+    if (!translationText && Array.isArray(raw.sentences)) {
+      const old = raw.sentences.map((s) => String(s.translation || '').trim()).filter(Boolean).join('\n');
+      if (old) translationText = old;
     }
     const annotations = {};
     if (raw.annotations && typeof raw.annotations === 'object' && !Array.isArray(raw.annotations)) {
@@ -134,6 +139,7 @@ window.ShiciStorage = (function () {
       id: String(raw.id || uid()),
       title,
       originalText: String(raw.originalText || ''),
+      translationText,
       note: String(raw.note || '').trim(),
       grammar: String(raw.grammar || '').trim(),
       sentences,

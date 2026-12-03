@@ -119,7 +119,7 @@
     showNextCard();
   }
 
-  /** 首页统计卡直达：待复习 / 今日新词 / 已记住 */
+  /** 首页统计卡整块点击直达：待复习 / 今日新词 / 已记住 */
   function onStat(type) {
     if (type === 'mastered') {
       wordTab = 'mastered';
@@ -127,19 +127,24 @@
       onNav('words');
       return;
     }
-    // 待复习 / 今日新词：进入学习页，并强制按对应类别开始新一轮
+    // 待复习 / 今日新词：整块点击就进入学习页，按对应类别开始新一轮
     queue = R.buildQueue(cards, settings);
     const mode = type === 'new' ? 'new' : 'due';
     const list = mode === 'new' ? queue.newCardsAllowed : queue.dueCards;
-    if (!list.length) {
-      U.toast(type === 'new' ? '今天的新词都学完了' : '暂时没有到期的复习卡片');
-      return;
-    }
     newRemainUsed = false;
     session = list.slice();
     sessionIndex = 0;
     onNav('study', { keepSession: true });
-    showNextCard();
+    if (list.length) showNextCard();
+    else {
+      // 没有对应卡片也照样完成跳转，给出完成页而不是"点了没反应"
+      U.showReviewEmpty({
+        emoji: '👍',
+        title: mode === 'new' ? '今天的新词都学完了' : '暂时没有到期的复习',
+        desc: mode === 'new' ? '去词库添加新词，或点「开始学习」复习已有的词。' : '可以点「开始学习」提前复习，或去词库添加新词。',
+        doneCount: 0, showContinue: false
+      });
+    }
   }
 
   function onNav(target, opts) {
@@ -183,7 +188,8 @@
       shortReviewAt: 0, shortStep: 0, firstStudiedAt: 0, lastStudiedAt: 0,
       createdAt: now, updatedAt: now
     });
-    save(); renderAll();
+    ensureLexiconCopy(values.front, values.back, values.extra || '', 'article');
+    save(); saveLex(); renderAll();
     U.toast('已加入词库：' + values.front.slice(0, 20));
   }
 
@@ -223,6 +229,19 @@
     if (window.ShiciArticles && window.ShiciArticles.hasDetail()) window.ShiciArticles.renderDetail();
   }
 
+  /** 确保词库里的词在释义池也有一份（释义池 = 所有见过的词，词库 = 要背的词） */
+  function ensureLexiconCopy(front, back, extra, source) {
+    const k = S.phraseKey(front);
+    if (!k) return false;
+    if (lexicon.some((e) => S.phraseKey(e.front) === k)) return false;
+    const now = Date.now();
+    lexicon.unshift({
+      id: S.uid(), front, back, extra: extra || '', known: false,
+      source: source || 'card', createdAt: now, updatedAt: now
+    });
+    return true;
+  }
+
   function onLexiconAdd(id) {
     const entry = lexicon.find((e) => e.id === id);
     if (!entry) return;
@@ -233,12 +252,12 @@
       shortReviewAt: 0, shortStep: 0, firstStudiedAt: 0, lastStudiedAt: 0,
       createdAt: now, updatedAt: now
     });
-    lexicon = lexicon.filter((e) => e.id !== id);
-    save(); saveLex(); renderAll();
+    // v2.0：加入词库后保留释义池副本，不再移除
+    save(); renderAll();
     U.toast('已加入词库，开始复习：' + entry.front.slice(0, 16));
   }
 
-  /** 智能识别保存：默认进释义池；勾选的进词库；按词形去重 */
+  /** 智能识别保存：所有词都进释义池；勾选的额外进词库；按词形去重 */
   function onSmartSave(payload) {
     const lexDrafts = Array.isArray(payload.lexicon) ? payload.lexicon : [];
     const cardDrafts = Array.isArray(payload.cards) ? payload.cards : [];
@@ -248,6 +267,19 @@
     const lexKeys = new Set(lexicon.map((e) => S.phraseKey(e.front)));
     let lexAdded = 0, cardAdded = 0, skipped = 0;
 
+    // ① 所有词（含勾选要背的）先进入释义池，保证释义池是所有词的全集
+    lexDrafts.concat(cardDrafts).forEach((d) => {
+      const k = S.phraseKey(d.front);
+      if (lexKeys.has(k)) return; // 释义池已有，不重复加；词库去重不影响释义池
+      lexKeys.add(k);
+      lexicon.unshift({
+        id: S.uid(), front: d.front, back: d.back, extra: d.extra || '', known: false,
+        source: 'smart', createdAt: now + lexAdded, updatedAt: now + lexAdded
+      });
+      lexAdded++;
+    });
+
+    // ② 勾选的额外进词库参加复习
     cardDrafts.forEach((d) => {
       const k = S.phraseKey(d.front);
       if (vocabKeys.has(k)) { skipped++; return; }
@@ -260,17 +292,7 @@
       });
       cardAdded++;
     });
-    lexDrafts.forEach((d) => {
-      const k = S.phraseKey(d.front);
-      if (vocabKeys.has(k) || lexKeys.has(k)) { skipped++; return; }
-      lexKeys.add(k);
-      lexicon.unshift({
-        id: S.uid(), front: d.front, back: d.back, extra: d.extra || '', known: false,
-        source: 'smart', createdAt: now + lexAdded, updatedAt: now + lexAdded
-      });
-      lexAdded++;
-    });
-    save(); saveLex(); renderAll();
+    saveLex(); save(); renderAll();
     U.toast('释义池 +' + lexAdded + '，词库 +' + cardAdded + (skipped ? '，跳过重复 ' + skipped : ''));
     return true;
   }
@@ -303,12 +325,12 @@
         shortReviewAt: 0, shortStep: 0, firstStudiedAt: 0, lastStudiedAt: 0,
         createdAt: now, updatedAt: now
       });
+      ensureLexiconCopy(values.front, values.back, values.extra || '', 'manual');
       U.toast('已收进待学习');
     }
     editingId = null;
     U.closeModal('modalEditor');
-    save();
-    renderAll();
+    save(); saveLex(); renderAll();
     // 保存后回首页，并定位到统计卡开始显示（不再停留在页首 Hero）
     onNav('home', { anchor: 'statsGrid' });
   }

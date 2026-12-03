@@ -20,7 +20,7 @@
     <div class="brand"><div class="brand-mark">拾</div><div><strong>拾词</strong><small>听到就记，忘了再练</small></div></div>
     <div class="topbar-actions">
       <button id="helpBtn" class="help-btn" type="button" title="使用说明" aria-label="使用说明">?</button>
-      <span class="version-badge">v1.9</span>
+      <span class="version-badge">v2.0</span>
     </div>
   </header>
 
@@ -35,9 +35,9 @@
       </div>
 
       <div class="stats-grid" id="statsGrid">
-        <button type="button" class="stat-card stat-link" data-stat="due" id="statCardDue"><span>待复习</span><strong id="statDue">0</strong><small>张 · 点此复习 →</small></button>
-        <button type="button" class="stat-card stat-link" data-stat="new" id="statCardNew"><span>今日新词</span><strong id="statNewToday">0</strong><small>个 · 点此学习 →</small></button>
-        <button type="button" class="stat-card stat-link" data-stat="mastered" id="statCardMastered"><span>已记住</span><strong id="statMastered">0</strong><small>个 · 点此查看 →</small></button>
+        <button type="button" class="stat-card stat-link" data-stat="due" id="statCardDue"><span>待复习</span><strong id="statDue">0</strong><small>张</small></button>
+        <button type="button" class="stat-card stat-link" data-stat="new" id="statCardNew"><span>今日新词</span><strong id="statNewToday">0</strong><small>个</small></button>
+        <button type="button" class="stat-card stat-link" data-stat="mastered" id="statCardMastered"><span>已记住</span><strong id="statMastered">0</strong><small>个</small></button>
       </div>
 
       <div class="section-heading"><h2>快捷入口</h2></div>
@@ -168,7 +168,13 @@
           <div id="articleWordBankList"></div>
         </div>
         <div class="reading-guide" id="articleReadingGuide">点任意单词 → 直接看词库/释义池里的含义，也可注释、加入词库；长按或拖选可取短语整句。动词变位请把原形和各变位写进词条的「词形补充」。</div>
-        <div id="articleSentences" class="article-sentences"></div>
+        <div class="article-section-label">原文</div>
+        <div id="articleOriginal" class="article-original-text"></div>
+        <div class="article-section-label">译文</div>
+        <div class="article-translation-block" id="articleTranslationBox" hidden>
+          <div class="article-translation-text" id="articleTranslation"></div>
+          <button class="link-btn" id="articleTranslationEdit" type="button">编辑译文</button>
+        </div>
         <div class="article-grammar-box" id="articleGrammarBox" hidden>
           <div class="article-note-label"><span>📐 语法讲解</span><button class="link-btn" id="articleGrammarCopy" type="button">复制</button></div>
           <div class="article-grammar-text" id="articleGrammar"></div>
@@ -310,7 +316,7 @@
           <button class="btn btn-danger btn-outline" id="btnClearAll" type="button">清空全部数据</button>
         </div>
       </div>
-      <p class="version-note">拾词 v1.9 · 数据仅保存在本机浏览器</p>
+      <p class="version-note">拾词 v2.0 · 数据仅保存在本机浏览器</p>
     </section>
   </main>
 
@@ -368,7 +374,7 @@
       <form id="articleForm" class="editor-form">
         <label><span>文章标题 <b>*</b></span><input id="fieldArticleTitle" class="editor-input" type="text" placeholder="例如：Una tarde de primavera"></label>
         <label><span>原文 <b>*</b> <em>一行一句，或整段粘贴自动按句号分句</em></span><textarea id="fieldArticleText" rows="8" required placeholder="粘贴西语美文原文……"></textarea></label>
-        <label><span>逐句翻译 <em>（可选，与原文按行对应；留空可在文章页逐句补填）</em></span><textarea id="fieldArticleTranslation" rows="6" placeholder="每行对应原文一句的中文翻译"></textarea></label>
+        <label><span>译文 <em>（可选，整段粘贴即可；外文、中文都行，不需要和原文一句一对应）</em></span><textarea id="fieldArticleTranslation" rows="7" placeholder="把你的译文整段粘贴进来……"></textarea></label>
         <label><span>语法讲解 <em>（可选，可在文章页单独显示和复制）</em></span><textarea id="fieldArticleGrammar" rows="5" placeholder="语法点、用法说明、每个语法造两个例句……"></textarea></label>
         <label><span>全文备注 <em>（可选）</em></span><textarea id="fieldArticleNote" rows="3" placeholder="背景、生词提示、读后感想……"></textarea></label>
         <div class="form-actions"><button type="button" class="btn btn-outline" data-close>取消</button><button type="submit" class="btn btn-primary" id="btnSaveArticle">保存文章</button></div>
@@ -411,9 +417,9 @@
       </div>
       <div class="word-action-list">
         <button class="action-item" id="actAnnotate" type="button"><span>📝</span><div><b>添加注释</b><small>保存后在原文高亮，并出现在「本文单词」</small></div></button>
-        <button class="action-item" id="actTranslate" type="button"><span>🌐</span><div><b>填写译文</b><small>手动输入该词句在文中的译文</small></div></button>
+        <button class="action-item" id="actTranslate" type="button"><span>🌐</span><div><b>编辑译文</b><small>修改这篇文章的整段译文</small></div></button>
         <button class="action-item" id="actAddToWords" type="button"><span>＋</span><div><b>加入词库</b><small>有注释/释义直接用它作含义；否则打开添加框预填</small></div></button>
-        <button class="action-item" id="actSpeakWord" type="button"><span>🔊</span><div><b>朗读</b><small>按当前发音语言朗读</small></div></button>
+        <button class="action-item" id="actSpeakWord" type="button"><span>🔊</span><div><b>朗读</b><small>可连续点，多读几遍</small></div></button>
         <button class="action-item" id="actCopyWord" type="button"><span>📋</span><div><b>复制</b><small>复制选中的词句</small></div></button>
       </div>
     </div>
@@ -474,12 +480,12 @@
         <p><b>2. 学习：</b>点「开始学习」进入复习；也可以直接点首页的<b>「待复习 / 今日新词」</b>统计卡，分别只复习到期卡片、只学新词，「已记住」统计卡直达词库对应列表。看词句<b>自己先回想</b>，然后直接在词句下方选「忘记 / 一般 / 简单」——<b>选完会自动翻到含义面</b>核对。新词第一次只有「忘记 / 一般」两档。</p>
         <p><b>3. 下一张：</b>翻到含义面后，卡片下方有醒目的<b>「下一张 →」</b>按钮，点它继续下一个词；想再看词句可点「返回词句」。核对完含义再进入下一张，记得更牢。</p>
         <p><b>4. 完成后：</b>当天计划的词学完后会出现完成页，显示本轮已学数量。可选择「继续学习」（提前复习未到期的词）、「返回首页」或「去词库添加新词」。</p>
-        <p><b>5. 规律：</b>答对的间隔依次是 <b>20 分钟 → 1 小时 → 1 天 → 2 天 → 6 天 → 15 天 → 31 天</b>；「简单」跨两级，「忘记」20 分钟后再来一遍。走完整个阶梯后标记「已记住」。</p>
-        <p><b>6. 词库：</b>可搜索、筛选、编辑、删除，也能多选批量处理。「待学习 / 已记住」是要背的词；「释义池」只用来查意思、不参加复习。想背释义池里的词，可单独加入词库。</p>
+        <p><b>5. 规律：</b>答对的间隔依次是 <b>1 天 → 3 天 → 7 天 → 15 天 → 30 天</b>；「简单」跨两级，「忘记」20 分钟后再来一遍。走完整个阶梯后标记「已记住」。</p>
+        <p><b>6. 词库：</b>可搜索、筛选、编辑、删除，也能多选批量处理。「待学习 / 已记住」是要背的词；「释义池」是所有见过的词（查得到意思、不参加复习），加入词库后仍会留在释义池里。想背哪条就在释义池里单独加入词库。</p>
         <p><b>7. 发音：</b>在「我的 → 发音语言」选好语言（如西班牙语），再用「试听」确认。首次使用外语请在手机系统里下载对应语音。</p>
         <p><b>8. 智能识别：</b>在「我的 → 智能识别粘贴」或「词库 → ✨ 智能识别」，把一堆「单词/句子 + 中文释义」贴进去（每行一条，用 -、：、|、逗号或 Tab 隔开；也可先词后义分两块），点「自动识别」后逐条核对、可改可删。<b>默认只进释义池，不增加复习负担</b>；想背哪条就勾上「加入词库」。认识的可在文章里点词选「认识，不再提示」。</p>
-        <p><b>9. 文章精读：</b>底部「文章」Tab 粘贴西语美文（一行一句或整段自动分句），逐句填译文，还能写<b>语法讲解</b>（详情页单独显示、可复制）。<b>点任意单词/短语会直接弹出词库或释义池里已有的含义</b>（像多邻国那样）；也可以添加注释、手动填译文、加入词库、朗读、复制。动词变位请在词条的「词形补充」里写上原形和各变位（如 hablar；hablé；hablando），这样文中出现变位也能查到。长按或拖选可取短语整句。点「📖 本文单词」可快速定位到注释过的词。</p>
-        <p><b>10. AI 解读：</b>在文章详情页点「✨ AI 解读」，复制弹窗里的提示词和原文，粘到 WorkBuddy 发送；再把 AI 回答整段粘回弹窗，点「填入文章」——逐句译文自动填入对应句子，语法讲解存进语法板块，三列词表自动送进智能识别框（默认不入库，勾选才进）。</p>
+        <p><b>9. 文章精读：</b>底部「文章」Tab 粘贴西语美文，译文整段粘贴即可（不需要一句一对应）。详情页依次显示<b>整段原文 → 整段译文 → 语法讲解 → 全文备注</b>。<b>点任意单词/短语会直接弹出词库或释义池里已有的含义</b>（像多邻国那样）；词组会整段高亮、点一下出释义。也可以添加注释、加入词库、朗读（可连点多读几遍）、复制——操作后浮层不关闭。动词变位请在词条的「词形补充」里写上原形和各变位（如 hablar；hablé；hablando）。长按或拖选可取短语整句，加注释后整段可点。点「📖 本文单词」可快速定位。</p>
+        <p><b>10. AI 解读：</b>在文章详情页点「✨ AI 解读」，复制弹窗里的提示词和原文，粘到 WorkBuddy 发送；再把 AI 回答整段粘回弹窗，点「填入文章」——译文按行拼成整段填入，语法讲解存进语法板块，三列词表自动送进智能识别框（默认不入库，勾选才进）。</p>
         <p><b>11. 随机测试：</b>底部「测试」Tab，输入题数（如 20），选好范围和方向，系统从学过的词里随机抽题，中外互译随机出现。点「显示答案」后自评，结束显示正确率和错题回顾。若还没有「已学过」的词，按钮仍可点，会提示你先学习或勾选「已记住 / 标记认识」。</p>
         <p><b>12. 备份：</b>在「我的」导出 JSON（含卡片、释义池和文章），换手机时在同一页面恢复即可。</p>
         <p class="help-tip">小提示：电脑上可用数字键 1/2/3 直接选难度并翻面。</p>
