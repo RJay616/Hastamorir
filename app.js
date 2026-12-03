@@ -144,6 +144,7 @@
       if (window.ShiciArticles.hasDetail()) window.ShiciArticles.renderDetail();
       else window.ShiciArticles.renderList();
     }
+    if (target === 'test' && window.ShiciTest) window.ShiciTest.refreshPoolInfo();
   }
 
   /** 文章里已有注释/释义：一键入库，不打开编辑框 */
@@ -419,6 +420,11 @@
       getCards: () => cards,
       getLexicon: () => lexicon,
       onSave: onSmartSave
+    });
+
+    window.ShiciTest.init({
+      getCards: () => cards,
+      getLexicon: () => lexicon
     });
 
     U.init({

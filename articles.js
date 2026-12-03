@@ -24,6 +24,16 @@ window.ShiciArticles = (function () {
     $('addArticleBtn').addEventListener('click', () => openEditor(null));
     $('articleBack').addEventListener('click', showList);
     $('articleEdit').addEventListener('click', () => openEditor(current()));
+    $('articleAiDecode').addEventListener('click', openAiDecode);
+    $('articleGrammarCopy').addEventListener('click', () => {
+      const a = current(); if (!a || !a.grammar) return;
+      copyText(a.grammar);
+    });
+    $('btnCopyPrompt').addEventListener('click', () => {
+      copyText($('aiPromptText').value);
+      U.toast('提示词已复制，粘贴到 WorkBuddy 发送即可');
+    });
+    $('btnApplyAiResult').addEventListener('click', applyAiResult);
     $('articleShowWords').addEventListener('click', () => {
       const box = $('articleWordBank');
       box.hidden = !box.hidden;
@@ -39,15 +49,16 @@ window.ShiciArticles = (function () {
       const sentences = S.splitSentences(text).map((o) => ({ id: S.uid(), original: o, translation: '' }));
       const transLines = $('fieldArticleTranslation').value.replace(/\r\n?/g, '\n').split(/\n+/).map((s) => s.trim()).filter(Boolean);
       sentences.forEach((s, i) => { if (transLines[i]) s.translation = transLines[i]; });
+      const grammar = $('fieldArticleGrammar').value.trim();
       const note = $('fieldArticleNote').value.trim();
       const now = Date.now();
       if (H.editingId) {
         articles = articles.map((a) => a.id === H.editingId
-          ? Object.assign({}, a, { title, originalText: text, sentences, note, updatedAt: now }) : a);
+          ? Object.assign({}, a, { title, originalText: text, sentences, grammar, note, updatedAt: now }) : a);
         currentId = H.editingId;
         U.toast('文章已更新');
       } else {
-        const article = S.normalizeArticle({ id: S.uid(), title, originalText: text, sentences, note, createdAt: now, updatedAt: now });
+        const article = S.normalizeArticle({ id: S.uid(), title, originalText: text, sentences, grammar, note, createdAt: now, updatedAt: now });
         articles.unshift(article);
         currentId = article.id;
         U.toast('文章已保存');
@@ -185,6 +196,7 @@ window.ShiciArticles = (function () {
     $('fieldArticleTitle').value = article ? article.title : '';
     $('fieldArticleText').value = article ? article.sentences.map((s) => s.original).join('\n') : '';
     $('fieldArticleTranslation').value = article ? article.sentences.map((s) => s.translation).filter(Boolean).join('\n') : '';
+    $('fieldArticleGrammar').value = article ? (article.grammar || '') : '';
     $('fieldArticleNote').value = article ? article.note : '';
     U.openModal('modalArticleEditor');
     setTimeout(() => $('fieldArticleTitle').focus(), 100);
@@ -199,6 +211,11 @@ window.ShiciArticles = (function () {
     const annoCount = Object.keys(a.annotations).length;
     $('articleWordCount').textContent = annoCount;
     $('articleWordBank').hidden = true;
+
+    if (a.grammar) {
+      $('articleGrammarBox').hidden = false;
+      $('articleGrammar').textContent = a.grammar;
+    } else $('articleGrammarBox').hidden = true;
 
     if (a.note) {
       $('articleNoteBox').hidden = false;
@@ -325,6 +342,114 @@ window.ShiciArticles = (function () {
     $('fieldWordInput').value = value || '';
     U.openModal('modalWordInput');
     setTimeout(() => $('fieldWordInput').focus(), 100);
+  }
+
+  /* ---------- AI 解读（路线一：提示词复制到 WorkBuddy，结果粘回拆分） ---------- */
+  const PROMPT_TEMPLATE = [
+    '请按以下规则解读这篇西语文章，输出严格分为三个部分。',
+    '',
+    '【第一部分：逐句对照】',
+    '提取原文，逐句翻译，格式：',
+    '原文：xxx',
+    '译文：xxx',
+    '',
+    '【第二部分：语法解读】',
+    '提取文中的语法点并解释，每个语法点造两个例句。',
+    '用慈爱、耐心、鼓励的老师口吻讲解，像给学生写批注一样。',
+    '',
+    '【第三部分：三列词表】',
+    '提取文中所有单词、语法词组、常用句子，按词去重（同一词只保留一条，不同用法合并到语法说明里）。',
+    '每行严格按以下格式，不要加序号、不要加任何多余文字：',
+    '单词 | 含义 | 语法说明',
+    '',
+    '格式细节：',
+    '- 分隔符是「空格 + 竖线 + 空格」，两侧各一个空格',
+    '- 第一列只写词或词组本身，不写词性标注（写 hablar，不写 hablar（动词原形））',
+    '- 第三列注明语法类别：动词原形、介词短语、名词、常用句式等',
+    '- 动词变位必须写明：原型是哪个词、当前是什么人称什么时态，并把变位词逐个列出，用 / 隔开，例如：',
+    '  hablar | 说话 | 动词原形；hablé 为过去时第一人称单数，hablo 为现在时第一人称单数；变位：hablo / hablas / hablé / hablando',
+    '- 词组示例：antes de | 在……之前 | 介词短语，后跟动词原形或名词',
+    '- 不要输出三列以外的任何内容',
+    '',
+    '以下是需要解读的文章：'
+  ].join('\n');
+
+  function copyText(text) {
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => U.toast('已复制')).catch(() => U.toast('复制失败，请手动选择'));
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); U.toast('已复制'); } catch (e) { U.toast('复制失败，请手动选择'); }
+      document.body.removeChild(ta);
+    }
+  }
+
+  function openAiDecode() {
+    const a = current(); if (!a) return;
+    const original = a.sentences.map((s) => s.original).join('\n') || a.originalText;
+    $('aiPromptText').value = PROMPT_TEMPLATE + '\n\n' + original;
+    $('aiResultText').value = '';
+    $('aiDecodePreview').hidden = true;
+    U.openModal('modalAiDecode');
+  }
+
+  /** 把 AI 回答拆成三段：逐句译文 / 语法讲解 / 三列词表 */
+  function parseAiResult(text) {
+    const src = String(text || '').replace(/\r\n?/g, '\n');
+    const result = { translations: [], grammar: '', words: '' };
+    const find = (re) => { const m = src.match(re); return m ? m.index : -1; };
+    const i1 = find(/【?\s*第[一1]部分[\]：:]?\s*逐句对照/);
+    const i2 = find(/【?\s*第[二2]部分[\]：:]?\s*语法解读/);
+    const i3 = find(/【?\s*第[三3]部分[\]：:]?\s*三列词表/);
+    if (i1 < 0 || i2 < 0 || i3 < 0) return null;
+
+    const partTrans = src.slice(i1, i2);
+    const partGram = src.slice(i2, i3);
+    const partWords = src.slice(i3);
+
+    // 逐句对照：匹配「原文：… 译文：…」成对出现
+    const pairs = partTrans.match(/原文\s*[:：]\s*([\s\S]*?)\s*译文\s*[:：]\s*([\s\S]*?)(?=\n\s*原文\s*[:：]|$)/g) || [];
+    pairs.forEach((p) => {
+      const m = p.match(/原文\s*[:：]\s*([\s\S]*?)\s*译文\s*[:：]\s*([\s\S]+)$/);
+      if (m) result.translations.push({ original: m[1].trim().replace(/\s+/g, ' '), translation: m[2].trim() });
+    });
+    result.grammar = partGram.replace(/^【?\s*第[二2]部分[^\n]*\n?/, '').trim();
+    result.words = partWords.replace(/^【?\s*第[三3]部分[^\n]*\n?/, '').trim()
+      .split('\n').map((l) => l.trim()).filter((l) => l.includes('|')).join('\n');
+    return result;
+  }
+
+  function applyAiResult() {
+    const a = current(); if (!a) { U.toast('请先打开一篇文章'); return; }
+    const text = $('aiResultText').value.trim();
+    if (!text) { U.toast('请先粘贴 AI 的回答'); return; }
+    const parsed = parseAiResult(text);
+    if (!parsed) { U.toast('没找到三个部分的标记，请确认 AI 回答里保留【第一部分/第二部分/第三部分】'); return; }
+
+    // 译文：按归一化文本匹配句子；匹配不上则按顺序对应
+    let filled = 0;
+    const norm = (s) => S.wordKey(String(s).replace(/\s+/g, ' '));
+    parsed.translations.forEach((p, i) => {
+      const key = norm(p.original);
+      let target = a.sentences.find((s) => norm(s.original) === key);
+      if (!target && i < a.sentences.length) target = a.sentences[i];
+      if (target && p.translation) { target.translation = p.translation; filled++; }
+    });
+    if (parsed.grammar) a.grammar = parsed.grammar;
+    a.updatedAt = Date.now();
+    save();
+    U.closeModal('modalAiDecode');
+    renderDetail();
+
+    // 三列词表送进智能识别框（不直接入库，由用户预览确认）
+    if (parsed.words && window.ShiciSmartImport) {
+      window.ShiciSmartImport.openWithText(parsed.words);
+      U.toast('已填入 ' + filled + ' 句译文、语法已保存；词表已送进识别框');
+    } else {
+      U.toast('已填入 ' + filled + ' 句译文和语法讲解');
+    }
   }
 
   function renderWordBank() {

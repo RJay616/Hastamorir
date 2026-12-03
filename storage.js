@@ -135,6 +135,7 @@ window.ShiciStorage = (function () {
       title,
       originalText: String(raw.originalText || ''),
       note: String(raw.note || '').trim(),
+      grammar: String(raw.grammar || '').trim(),
       sentences,
       annotations,
       createdAt: Number(raw.createdAt) > 0 ? Number(raw.createdAt) : now,

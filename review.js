@@ -3,8 +3,16 @@ window.ShiciReview = (function () {
   'use strict';
 
   const DAY = 24 * 60 * 60 * 1000;
-  // 「忘记」后的当天短间隔队列：1 分钟 → 10 分钟 → 1 小时
-  const SHORT_INTERVALS = [1 * 60 * 1000, 10 * 60 * 1000, 60 * 60 * 1000];
+  // v1.8 复习阶梯：20 分钟 → 1 小时 → 1 天 → 2 天 → 6 天 → 15 天 → 31 天
+  const LADDER_MS = [20 * 60 * 1000, 60 * 60 * 1000, 1 * DAY, 2 * DAY, 6 * DAY, 15 * DAY, 31 * DAY];
+  const LADDER_LABELS = ['20 分钟', '1 小时', '1 天', '2 天', '6 天', '15 天', '31 天'];
+  // 「忘记」后的短间隔队列：20 分钟 → 1 小时
+  const SHORT_INTERVALS = [20 * 60 * 1000, 60 * 60 * 1000];
+
+  /** 成功次数 → 阶梯索引（0~6） */
+  function stepOf(reps) { return Math.max(0, Math.min(LADDER_MS.length - 1, (reps || 1) - 1)); }
+  /** 成功次数 → 掌握度：走完 31 天那一级后（第 8 次）标记已记住 */
+  function levelOf(reps) { return reps >= 8 ? 5 : Math.min(4, Math.ceil((reps || 1) / 2)); }
 
   function round2(n) { return Math.round(n * 100) / 100; }
   function isNew(card) { return card.level === 0 && !card.firstStudiedAt; }
@@ -58,7 +66,7 @@ window.ShiciReview = (function () {
       next.repetitions = 0;
       next.ease = Math.max(1.3, round2(next.ease - 0.2));
       next.level = Math.max(0, Math.min(4, next.level - 1));
-      // 距上次短间隔太久则从头开始，否则升级到下一档
+      // 距上次短间隔太久则回到 20 分钟，否则升级到 1 小时
       if (!next.shortReviewAt || (now - next.shortReviewAt) > 2 * 60 * 60 * 1000) {
         next.shortStep = 0;
       } else {
@@ -67,7 +75,7 @@ window.ShiciReview = (function () {
       const delay = SHORT_INTERVALS[next.shortStep];
       next.shortReviewAt = now + delay;
       next.nextReview = next.shortReviewAt;
-      next.interval = 0;
+      next.interval = delay / DAY;
       return { card: next, delayMs: delay };
     }
 
@@ -76,27 +84,17 @@ window.ShiciReview = (function () {
 
     if (grade === 'good') {
       next.repetitions += 1;
-      if (next.repetitions === 1) next.interval = 1;
-      else if (next.repetitions === 2) next.interval = 6;
-      else next.interval = Math.min(365, Math.round(next.interval * next.ease));
-      next.level = Math.min(5, next.repetitions);
     } else if (grade === 'easy') {
       next.ease = Math.min(3.0, round2(next.ease + 0.15));
+      // 「简单」跨两级，严格长于「一般」
       next.repetitions += 2;
-      // 「简单」必须严格长于「一般」：先算出同样本卡走 good 的间隔作为下限
-      const prevReps = next.repetitions - 2;
-      let goodDays;
-      if (prevReps === 0) goodDays = 1;
-      else if (prevReps === 1) goodDays = 6;
-      else goodDays = Math.min(365, Math.round(next.interval * next.ease));
-      const grown = Math.max(goodDays + 1, Math.round(next.interval * next.ease * 1.3));
-      next.interval = Math.min(365, grown);
-      next.level = Math.min(5, next.repetitions);
     } else {
       return { card: next, delayMs: 0 };
     }
 
-    const delay = next.interval * DAY;
+    const delay = LADDER_MS[stepOf(next.repetitions)];
+    next.interval = delay / DAY;
+    next.level = levelOf(next.repetitions);
     next.nextReview = now + delay;
     return { card: next, delayMs: delay };
   }
@@ -172,7 +170,7 @@ window.ShiciReview = (function () {
   }
 
   return {
-    DAY, SHORT_INTERVALS,
+    DAY, SHORT_INTERVALS, LADDER_MS, LADDER_LABELS, stepOf, levelOf,
     isNew, isMastered, isDue, levelName, formatInterval, formatDate,
     computeNext, gradeCard, previewNext, buildQueue, todayStart
   };

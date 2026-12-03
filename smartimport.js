@@ -211,6 +211,13 @@ window.ShiciSmartImport = (function () {
     setTimeout(() => $('smartText').focus(), 100);
   }
 
+  /** 从 AI 解读结果直接送入词表：预填并立即识别，用户只需确认勾选 */
+  function openWithText(text) {
+    open();
+    $('smartText').value = String(text || '');
+    doRecognize();
+  }
+
   function init(handlers) {
     H = handlers || {};
     $('btnOpenSmart').addEventListener('click', open);
@@ -222,5 +229,5 @@ window.ShiciSmartImport = (function () {
     $('smartPreview').addEventListener('click', onPreviewClick);
   }
 
-  return { init, open, parse };
+  return { init, open, openWithText, parse };
 })();

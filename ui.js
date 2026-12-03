@@ -208,12 +208,18 @@ window.ShiciUI = (function () {
     $('reviewFront').textContent = card.front;
     $('reviewBack').textContent = card.back;
     $('reviewLevel').textContent = R.levelName(card.level);
-    const extra = $('reviewExtra');
-    if (card.extra) { extra.textContent = '🔤 ' + card.extra; extra.hidden = false; }
-    else extra.hidden = true;
-    const ctx = $('reviewContext');
-    if (card.context) { ctx.textContent = '📎 ' + card.context; ctx.hidden = false; }
-    else ctx.hidden = true;
+    const echo = $('reviewFrontEcho');
+    if (echo) echo.textContent = card.front;
+    const extraBlock = $('reviewExtraBlock');
+    if (extraBlock) {
+      if (card.extra) { $('reviewExtra').textContent = card.extra; extraBlock.hidden = false; }
+      else extraBlock.hidden = true;
+    }
+    const ctxBlock = $('reviewContextBlock');
+    if (ctxBlock) {
+      if (card.context) { $('reviewContext').textContent = card.context; ctxBlock.hidden = false; }
+      else ctxBlock.hidden = true;
+    }
     $('studySub').textContent = queueInfo || '看着词句回想，选一个熟练度。';
     const preview = R.previewNext(card);
     $('timeAgain').textContent = preview.again;
