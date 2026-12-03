@@ -124,6 +124,9 @@ html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
   padding: 24px 20px; text-align: center; animation: flipIn .28s ease; }
 @keyframes flipIn { from { opacity: 0; transform: rotateY(-16deg) scale(.97); } to { opacity: 1; transform: none; } }
 .card-face { width: 100%; }
+/* v2.1：复习背面独立类名，不再被列表 .card-back 的两行截断污染；长释义完整显示且可滚动 */
+.review-back-face { width: 100%; max-height: calc(100vh - 300px); min-height: 120px; overflow-y: auto; text-align: left; }
+.review-back-face .card-meaning { white-space: pre-wrap; }
 .level-badge { display: inline-block; font-size: 11px; font-weight: 700; background: var(--accent-soft);
   color: var(--accent); padding: 3px 10px; border-radius: 20px; margin-bottom: 18px; }
 .speak-btn { position: absolute; right: 16px; top: 16px; width: 36px; height: 36px; border-radius: 50%;
@@ -131,9 +134,9 @@ html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
 .card-main { font-size: 26px; font-weight: 700; line-height: 1.4; margin: 0; word-break: break-word; }
 .card-hint { margin: 20px 0 0; font-size: 12px; color: var(--text-3); }
 .card-label { font-size: 11px; color: var(--text-3); margin: 0 0 8px; }
-.card-meaning { font-size: 19px; line-height: 1.6; margin: 0; word-break: break-word; }
-.card-extra { font-size: 13px; color: var(--accent); margin: 12px 0 0; word-break: break-word; }
-.card-context { font-size: 13px; color: var(--text-2); margin: 12px 0 0; word-break: break-word; }
+.card-meaning { font-size: 19px; line-height: 1.6; margin: 0; word-break: break-word; white-space: pre-wrap; }
+.card-extra { font-size: 13px; color: var(--accent); margin: 12px 0 0; word-break: break-word; white-space: pre-wrap; }
+.card-context { font-size: 13px; color: var(--text-2); margin: 12px 0 0; word-break: break-word; white-space: pre-wrap; }
 /* 卡片下方的固定操作栏：翻到含义面后始终可见，吸附在底部导航上方 */
 .review-actions { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 74px); z-index: 5;
   display: flex; gap: 10px; margin-top: 12px; padding: 10px;
@@ -347,11 +350,14 @@ body.dark .article-word.annotated { background: #4a4020; }
 @keyframes wordFlash { 0%, 100% { background: transparent; } 20%, 60% { background: #fbbf24; color: #1c2534; } }
 /* v2.0：整段原文 + 整段译文 */
 .article-section-label { font-size: 12px; font-weight: 700; color: var(--text-2); margin: 14px 0 7px; letter-spacing: .04em; }
+/* v2.1：课文 / 译文 / 语法一律完整显示，不设行数与高度截断 */
 .article-original-text { background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-  padding: 14px 13px; box-shadow: var(--shadow); font-size: 16px; line-height: 1.9; word-break: break-word; white-space: pre-wrap; }
+  padding: 14px 13px; box-shadow: var(--shadow); font-size: 16px; line-height: 1.9; word-break: break-word; white-space: pre-wrap;
+  display: block; max-height: none; overflow: visible; }
 .article-translation-block { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent);
   border-radius: 12px; padding: 13px; box-shadow: var(--shadow); }
-.article-translation-text { font-size: 14px; color: var(--text-2); line-height: 1.85; white-space: pre-wrap; word-break: break-word; }
+.article-translation-text { font-size: 14px; color: var(--text-2); line-height: 1.85; white-space: pre-wrap; word-break: break-word;
+  display: block; max-height: none; overflow: visible; }
 .article-translation-block .link-btn { margin-top: 8px; }
 .article-word.phrase { border-radius: 5px; }
 .article-word.phrase.in-vocab { border-bottom-style: double; border-bottom-width: 3px; }
@@ -399,7 +405,8 @@ body.dark .article-word.annotated { background: #4a4020; }
 .article-grammar-box { margin-top: 14px; background: var(--surface); border: 1px solid var(--border);
   border-left: 3px solid var(--accent); border-radius: 12px; padding: 13px; box-shadow: var(--shadow); }
 .article-grammar-box .article-note-label { display: flex; justify-content: space-between; align-items: center; }
-.article-grammar-text { margin: 0; font-size: 13px; color: var(--text); line-height: 1.75; white-space: pre-wrap; word-break: break-word; }
+.article-grammar-text { margin: 0; font-size: 13px; color: var(--text); line-height: 1.75; white-space: pre-wrap; word-break: break-word;
+  display: block; max-height: none; overflow: visible; }
 
 /* AI 解读弹窗 */
 .ai-panel { max-height: 92vh; overflow-y: auto; }

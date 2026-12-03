@@ -25,6 +25,32 @@
   function getCard(id) { return cards.find((c) => c.id === id); }
   function getCurrentCard() { return currentId ? getCard(currentId) : null; }
 
+  /** v2.1：词库同名词检查。返回已存在的卡片（按规范化词形匹配），没有则返回 null */
+  function findDuplicateCard(front) {
+    const k = S.phraseKey(front);
+    if (!k) return null;
+    return cards.find((c) => S.phraseKey(c.front) === k) || null;
+  }
+
+  /**
+   * v2.1：同名词提醒。发现词库已有相同词形时弹确认框，避免重复添加。
+   * @param {string} front 要加入的词
+   * @param {Function} onProceed 用户确认仍要继续（覆盖/更新）时执行
+   * @param {string} action 动作描述，如「加入词库」
+   * @returns {boolean} true=已拦截并弹出提醒；false=没有重名，调用方照常继续
+   */
+  function guardDuplicate(front, onProceed, action) {
+    const dup = findDuplicateCard(front);
+    if (!dup) return false;
+    const sameMeaning = S.phraseKey(dup.back) === S.phraseKey(arguments[3] || '');
+    const msg = '词库里已经有「' + front.slice(0, 24) + '」' +
+      (sameMeaning ? '，而且含义相同。' : '（当前含义：' + String(dup.back).slice(0, 30) + '）。') +
+      '\n\n为避免重复，默认不再添加。' +
+      (action ? '若确实要' + action + '，请点「确定」。' : '如果你确认仍要继续，请点「确定」。');
+    U.confirm('发现重复的单词 / 句子', msg, onProceed);
+    return true;
+  }
+
   function filteredWords() {
     if (wordTab === 'lexicon') return lexicon.slice().sort((a, b) => b.createdAt - a.createdAt);
     const mastered = wordTab === 'mastered';
@@ -179,18 +205,21 @@
 
   /** 文章里已有注释/释义：一键入库，不打开编辑框 */
   function onAddFromArticle(values) {
-    const now = Date.now();
-    const dup = cards.find((c) => S.phraseKey(c.front) === S.phraseKey(values.front));
-    if (dup) { U.toast('词库里已经有「' + values.front.slice(0, 16) + '」了'); return; }
-    cards.unshift({
-      id: S.uid(), front: values.front, back: values.back, extra: values.extra || '', context: values.context || '',
-      ease: 2.5, interval: 0, repetitions: 0, nextReview: now, level: 0,
-      shortReviewAt: 0, shortStep: 0, firstStudiedAt: 0, lastStudiedAt: 0,
-      createdAt: now, updatedAt: now
-    });
-    ensureLexiconCopy(values.front, values.back, values.extra || '', 'article');
-    save(); saveLex(); renderAll();
-    U.toast('已加入词库：' + values.front.slice(0, 20));
+    const doAdd = () => {
+      const now = Date.now();
+      cards.unshift({
+        id: S.uid(), front: values.front, back: values.back, extra: values.extra || '', context: values.context || '',
+        ease: 2.5, interval: 0, repetitions: 0, nextReview: now, level: 0,
+        shortReviewAt: 0, shortStep: 0, firstStudiedAt: 0, lastStudiedAt: 0,
+        createdAt: now, updatedAt: now
+      });
+      ensureLexiconCopy(values.front, values.back, values.extra || '', 'article');
+      save(); saveLex(); renderAll();
+      U.toast('已加入词库：' + values.front.slice(0, 20));
+    };
+    // v2.1：文章里一键入库同样做重名提醒，避免重复添加
+    if (guardDuplicate(values.front, doAdd, '仍然加入词库', values.back)) return;
+    doAdd();
   }
 
   /* ---------- 释义池（v1.7）---------- */
@@ -245,16 +274,21 @@
   function onLexiconAdd(id) {
     const entry = lexicon.find((e) => e.id === id);
     if (!entry) return;
-    const now = Date.now();
-    cards.unshift({
-      id: S.uid(), front: entry.front, back: entry.back, extra: entry.extra || '', context: '',
-      ease: 2.5, interval: 0, repetitions: 0, nextReview: now, level: 0,
-      shortReviewAt: 0, shortStep: 0, firstStudiedAt: 0, lastStudiedAt: 0,
-      createdAt: now, updatedAt: now
-    });
-    // v2.0：加入词库后保留释义池副本，不再移除
-    save(); renderAll();
-    U.toast('已加入词库，开始复习：' + entry.front.slice(0, 16));
+    const doAdd = () => {
+      const now = Date.now();
+      cards.unshift({
+        id: S.uid(), front: entry.front, back: entry.back, extra: entry.extra || '', context: '',
+        ease: 2.5, interval: 0, repetitions: 0, nextReview: now, level: 0,
+        shortReviewAt: 0, shortStep: 0, firstStudiedAt: 0, lastStudiedAt: 0,
+        createdAt: now, updatedAt: now
+      });
+      // v2.0：加入词库后保留释义池副本，不再移除
+      save(); renderAll();
+      U.toast('已加入词库，开始复习：' + entry.front.slice(0, 16));
+    };
+    // v2.1：词库已有同名词时先提醒，默认不重复添加
+    if (guardDuplicate(entry.front, doAdd, '仍然加入词库', entry.back)) return;
+    doAdd();
   }
 
   /** 智能识别保存：所有词都进释义池；勾选的额外进词库；按词形去重 */
@@ -314,11 +348,19 @@
   }
 
   function onSubmit(values) {
-    const now = Date.now();
     if (editingId) {
+      const now = Date.now();
       cards = cards.map((c) => c.id === editingId ? Object.assign({}, c, values, { updatedAt: now }) : c);
       U.toast('已更新');
-    } else {
+      editingId = null;
+      U.closeModal('modalEditor');
+      save(); saveLex(); renderAll();
+      onNav('home', { anchor: 'statsGrid' });
+      return;
+    }
+    // v2.1：新建词库时若已有同名词，先提醒，默认不重复添加
+    const doAdd = () => {
+      const now = Date.now();
       cards.unshift({
         id: S.uid(), front: values.front, back: values.back, extra: values.extra || '', context: values.context,
         ease: 2.5, interval: 0, repetitions: 0, nextReview: now, level: 0,
@@ -327,12 +369,16 @@
       });
       ensureLexiconCopy(values.front, values.back, values.extra || '', 'manual');
       U.toast('已收进待学习');
+      editingId = null;
+      U.closeModal('modalEditor');
+      save(); saveLex(); renderAll();
+      onNav('home', { anchor: 'statsGrid' });
+    };
+    if (guardDuplicate(values.front, doAdd, '仍然新建这个词', values.back)) {
+      U.closeModal('modalEditor');
+      return;
     }
-    editingId = null;
-    U.closeModal('modalEditor');
-    save(); saveLex(); renderAll();
-    // 保存后回首页，并定位到统计卡开始显示（不再停留在页首 Hero）
-    onNav('home', { anchor: 'statsGrid' });
+    doAdd();
   }
 
   function onDelete(id) {

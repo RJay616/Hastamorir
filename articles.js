@@ -417,7 +417,7 @@ window.ShiciArticles = (function () {
     '请按以下规则解读这篇西语文章，输出严格分为三个部分。',
     '',
     '【第一部分：逐句对照】',
-    '提取原文，逐句翻译，格式：',
+    '提取原文，逐句翻译，每句译文必须完整写全、不要省略或截断，格式：',
     '原文：xxx',
     '译文：xxx',
     '',
@@ -477,12 +477,40 @@ window.ShiciArticles = (function () {
     const partGram = src.slice(i2, i3);
     const partWords = src.slice(i3);
 
-    // 逐句对照：匹配「原文：… 译文：…」成对出现
-    const pairs = partTrans.match(/原文\s*[:：]\s*([\s\S]*?)\s*译文\s*[:：]\s*([\s\S]*?)(?=\n\s*原文\s*[:：]|$)/g) || [];
-    pairs.forEach((p) => {
-      const m = p.match(/原文\s*[:：]\s*([\s\S]*?)\s*译文\s*[:：]\s*([\s\S]+)$/);
-      if (m) result.translations.push({ original: m[1].trim().replace(/\s+/g, ' '), translation: m[2].trim() });
-    });
+    // v2.1：译文多层解析，兼容 AI 的格式漂移（序号、粗体、译文跨行、只给译文、原文同段）
+    const body = partTrans.replace(/^【?\s*第[一1]部分[^\n]*\n?/, '');
+    const ORIGINAL_MARK = /^\s*(?:\d+[.、)]\s*)?\s*\*{0,2}原文\*{0,2}\s*[:：]?/;
+    const TRANS_MARK = /\*{0,2}译文\*{0,2}\s*[:：]?/;
+
+    // 方案A：逐句对照 —— 以「原文」分段，每段取「译文」之后的全部内容（含换行，不截断）
+    body.split(/(?=^\s*(?:\d+[.、)]\s*)?\s*\*{0,2}原文\*{0,2}\s*[:：]?)/m)
+      .filter((seg) => ORIGINAL_MARK.test(seg.replace(/^\s*\d+[.、)]\s*/, '')) || /^\s*\*{0,2}原文/.test(seg))
+      .forEach((seg) => {
+        const m = seg.match(/\*{0,2}原文\*{0,2}\s*[:：]?\s*([\s\S]*?)\s*\*{0,2}译文\*{0,2}\s*[:：]?\s*([\s\S]*)$/);
+        if (m && m[2] && m[2].trim()) {
+          result.translations.push({ original: m[1].trim().replace(/\s+/g, ' '), translation: m[2].trim() });
+        }
+      });
+
+    // 方案B：只有「译文：」标记（没有逐句原文），逐条收集
+    if (!result.translations.length) {
+      body.split(/(?=^\s*(?:\d+[.、)]\s*)?\s*\*{0,2}译文\*{0,2}\s*[:：])/m)
+        .filter((seg) => TRANS_MARK.test(seg))
+        .forEach((seg) => {
+          const m = seg.match(/译文\*{0,2}\s*[:：]\s*([\s\S]*)$/);
+          if (m && m[1].trim()) result.translations.push({ original: '', translation: m[1].trim() });
+        });
+    }
+
+    // 方案C：兜底 —— 去掉原文/译文标记行，剩下的全部作为整段译文，绝不让译文丢失
+    if (!result.translations.length) {
+      const lines = body.split('\n')
+        .map((l) => l.replace(/^\s*(?:\d+[.、)]\s*)?/, '').trim())
+        .filter((l) => l && !/^\*{0,2}原文\*{0,2}\s*[:：]?/.test(l));
+      const whole = lines.map((l) => l.replace(/^\*{0,2}译文\*{0,2}\s*[:：]\s*/, '')).join('\n').trim();
+      if (whole) result.translations.push({ original: '', translation: whole });
+    }
+
     result.grammar = partGram.replace(/^【?\s*第[二2]部分[^\n]*\n?/, '').trim();
     result.words = partWords.replace(/^【?\s*第[三3]部分[^\n]*\n?/, '').trim()
       .split('\n').map((l) => l.trim()).filter((l) => l.includes('|')).join('\n');
