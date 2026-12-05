@@ -413,6 +413,7 @@ window.ShiciArticles = (function () {
   }
 
   /* ---------- AI 解读（路线一：提示词复制到 WorkBuddy，结果粘回拆分） ---------- */
+  // v2.2：按用户固定文案重写；例句中的西语变位顺手补全重音（hablé / habló / habláis / hablaron）
   const PROMPT_TEMPLATE = [
     '请按以下规则解读这篇西语文章，输出严格分为三个部分。',
     '',
@@ -426,7 +427,7 @@ window.ShiciArticles = (function () {
     '用慈爱、耐心、鼓励的老师口吻讲解，像给学生写批注一样。',
     '',
     '【第三部分：三列词表】',
-    '提取文中所有单词、语法词组、常用句子，按词去重（同一词只保留一条，不同用法合并到语法说明里）。',
+    '提取文中所有单词、语法词组、固定搭配、常用句子，按词去重（同一词只保留一条，不同用法合并到语法说明里）。',
     '每行严格按以下格式，不要加序号、不要加任何多余文字：',
     '单词 | 含义 | 语法说明',
     '',
@@ -434,8 +435,11 @@ window.ShiciArticles = (function () {
     '- 分隔符是「空格 + 竖线 + 空格」，两侧各一个空格',
     '- 第一列只写词或词组本身，不写词性标注（写 hablar，不写 hablar（动词原形））',
     '- 第三列注明语法类别：动词原形、介词短语、名词、常用句式等',
-    '- 动词变位必须写明：原型是哪个词、当前是什么人称什么时态，并把变位词逐个列出，用 / 隔开，例如：',
-    '  hablar | 说话 | 动词原形；hablé 为过去时第一人称单数，hablo 为现在时第一人称单数；变位：hablo / hablas / hablé / hablando',
+    '- 动词变位必须写明：原型是哪个词、当前是什么人称什么时态，并把变位词逐个列出，用 / 隔开，放在第三列，最好有换行，看起来整齐点。例如：',
+    '  hablar | 说话 | 动词原形；该动词为过去时第一人称单数；只需要陈述式现在时和简单过去时的各人称变位。文章里有 hablé，则这样写：',
+    '  hablar | 说话 | 动词原形；该动词为过去时第一人称单数；',
+    '  陈述式现在时变位：hablo / hablas / habla / hablamos / habláis / hablan；',
+    '  陈述式简单过去时变位：hablé / hablaste / habló / hablamos / hablasteis / hablaron',
     '- 词组示例：antes de | 在……之前 | 介词短语，后跟动词原形或名词',
     '- 不要输出三列以外的任何内容',
     '',
@@ -512,8 +516,19 @@ window.ShiciArticles = (function () {
     }
 
     result.grammar = partGram.replace(/^【?\s*第[二2]部分[^\n]*\n?/, '').trim();
-    result.words = partWords.replace(/^【?\s*第[三3]部分[^\n]*\n?/, '').trim()
-      .split('\n').map((l) => l.trim()).filter((l) => l.includes('|')).join('\n');
+
+    // v2.2：词表第三列允许换行（变位分行写），把没有竖线的续行并回上一条，避免送进智能识别时丢字段
+    const wordLines = partWords.replace(/^【?\s*第[三3]部分[^\n]*\n?/, '').split('\n')
+      .map((l) => l.trim().replace(/^\s*(?:[-*•]\s+|\d+\s*[.、)]\s*)/, ''));
+    const mergedLines = [];
+    wordLines.forEach((line) => {
+      if (!line) return;
+      if (line.includes('|')) { mergedLines.push(line); return; }
+      if (!mergedLines.length) return;
+      const prev = mergedLines[mergedLines.length - 1];
+      mergedLines[mergedLines.length - 1] = prev + (/[：:；;，,]$/.test(prev) ? '' : '；') + line;
+    });
+    result.words = mergedLines.filter((l) => l.includes('|')).join('\n');
     return result;
   }
 

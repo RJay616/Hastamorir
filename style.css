@@ -350,6 +350,10 @@ body.dark .article-word.annotated { background: #4a4020; }
 @keyframes wordFlash { 0%, 100% { background: transparent; } 20%, 60% { background: #fbbf24; color: #1c2534; } }
 /* v2.0：整段原文 + 整段译文 */
 .article-section-label { font-size: 12px; font-weight: 700; color: var(--text-2); margin: 14px 0 7px; letter-spacing: .04em; }
+/* v2.2：「本文单词 / 编辑」与「原文」同排，不再挤在标题行 */
+.article-section-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 7px; }
+.article-section-row .article-section-label { margin: 0; flex: 0 0 auto; }
+.article-section-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 /* v2.1：课文 / 译文 / 语法一律完整显示，不设行数与高度截断 */
 .article-original-text { background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
   padding: 14px 13px; box-shadow: var(--shadow); font-size: 16px; line-height: 1.9; word-break: break-word; white-space: pre-wrap;
@@ -495,6 +499,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .toast { bottom: calc(env(safe-area-inset-bottom) + 76px); }
   .review-actions { bottom: calc(env(safe-area-inset-bottom) + 68px); padding: 8px; }
   .article-title-row h2 { font-size: 18px; }
+  .article-section-actions .mini-chip { padding: 4px 7px; font-size: 10px; }
   .sentence-original { font-size: 15px; }
 }
 
