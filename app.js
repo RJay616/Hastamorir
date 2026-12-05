@@ -511,7 +511,39 @@
     });
   }
 
+  /** v2.9：首次打开时写入内置默认文章（5 章 137 篇），不覆盖已有数据 */
+  function seedDefaultArticles() {
+    const seed = window.ShiciSeedArticles;
+    const FLAG = 'shici.seeded.v1';
+    if (!seed || !S.storageAvailable()) return;
+    try {
+      if (localStorage.getItem(FLAG) === '1') return;
+      const folders = S.loadFolders();
+      const folderNames = new Set(folders.map((f) => f.name));
+      (seed.folders || []).forEach((f) => {
+        if (!folderNames.has(f.name)) {
+          folders.push(S.normalizeFolder(f));
+          folderNames.add(f.name);
+        }
+      });
+      S.saveFolders(folders);
+      const articles = S.loadArticles();
+      const ids = new Set(articles.map((a) => a.id));
+      (seed.articles || []).forEach((a) => {
+        if (!ids.has(a.id)) {
+          articles.push(S.normalizeArticle(a));
+          ids.add(a.id);
+        }
+      });
+      S.saveArticles(articles);
+      localStorage.setItem(FLAG, '1');
+    } catch (e) {
+      console.warn('[拾词] 写入默认文章失败', e);
+    }
+  }
+
   function init() {
+    seedDefaultArticles();
     cards = S.loadCards();
     lexicon = S.loadLexicon();
     settings = S.loadSettings();
