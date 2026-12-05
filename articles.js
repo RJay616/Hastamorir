@@ -7,6 +7,10 @@ window.ShiciArticles = (function () {
   const $ = (id) => document.getElementById(id);
 
   let articles = [];
+  let folders = [];          // v2.6：分类文件夹 [{id, name, createdAt}]
+  let articleFilter = '';    // v2.6：''=全部，'__none'=未分类，其他=文件夹名
+  let articleKeyword = '';   // v2.6：标题检索（小写）
+  let editingFolder = null;  // v2.6：正在重命名的文件夹 id
   let currentId = null;
   let H = {};
   let selectedWord = null;   // { text, key, sentenceId }
@@ -20,8 +24,17 @@ window.ShiciArticles = (function () {
   function init(handlers) {
     H = handlers || {};
     articles = S.loadArticles();
+    folders = S.loadFolders();
 
     $('addArticleBtn').addEventListener('click', () => openEditor(null));
+    // v2.6：文件夹 / 检索 / 已学习
+    $('addFolderBtn').addEventListener('click', () => openFolderInput(null));
+    $('articleSearch').addEventListener('input', (e) => {
+      articleKeyword = String(e.target.value || '').trim().toLowerCase();
+      renderList();
+    });
+    $('articleLearnedBtn').addEventListener('click', toggleCurrentLearned);
+    $('folderInputForm').addEventListener('submit', onFolderSubmit);
     $('articleBack').addEventListener('click', showList);
     $('articleEdit').addEventListener('click', () => openEditor(current()));
     $('articleAiDecode').addEventListener('click', openAiDecode);
@@ -63,14 +76,15 @@ window.ShiciArticles = (function () {
       const translationText = $('fieldArticleTranslation').value.trim();
       const grammar = $('fieldArticleGrammar').value.trim();
       const note = $('fieldArticleNote').value.trim();
+      const folder = $('fieldArticleFolder') ? $('fieldArticleFolder').value : '';
       const now = Date.now();
       if (H.editingId) {
         articles = articles.map((a) => a.id === H.editingId
-          ? Object.assign({}, a, { title, originalText: text, translationText, sentences, grammar, note, updatedAt: now }) : a);
+          ? Object.assign({}, a, { title, originalText: text, translationText, sentences, grammar, note, folder, updatedAt: now }) : a);
         currentId = H.editingId;
         U.toast('文章已更新');
       } else {
-        const article = S.normalizeArticle({ id: S.uid(), title, originalText: text, translationText, sentences, grammar, note, createdAt: now, updatedAt: now });
+        const article = S.normalizeArticle({ id: S.uid(), title, originalText: text, translationText, sentences, grammar, note, folder, createdAt: now, updatedAt: now });
         articles.unshift(article);
         currentId = article.id;
         U.toast('文章已保存');
@@ -165,26 +179,44 @@ window.ShiciArticles = (function () {
     renderList();
   }
 
-  function renderList() {
-    const list = $('articleList');
-    if (!articles.length) {
-      list.innerHTML = '<div class="list-empty">还没有文章，点右上「新建」粘贴一篇西语美文吧。</div>';
-      return;
-    }
-    list.innerHTML = articles.slice().sort((a, b) => b.updatedAt - a.updatedAt).map((a) => {
-      const annoCount = Object.keys(a.annotations).length;
-      return '<article class="article-item" data-id="' + esc(a.id) + '">' +
-        '<div class="article-item-top"><b>' + esc(a.title) + '</b>' +
-        '<button class="mini-btn js-article-del" title="删除">🗑</button></div>' +
-        '<p class="article-item-sub">' + a.sentences.length + ' 句 · ' + annoCount + ' 条注释 · ' + new Date(a.updatedAt).toLocaleDateString('zh-CN') + '</p>' +
-        '</article>';
-    }).join('');
+  /** v2.6：文件夹筛选条（全部 / 未分类 / 各文件夹） */
+  function renderFolderFilter() {
+    const box = $('articleFolderFilter');
+    if (!box) return;
+    const names = folders.map((f) => f.name);
+    articles.forEach((a) => { if (a.folder && names.indexOf(a.folder) === -1) names.push(a.folder); });
+    if (!names.length && !articleFilter) { box.innerHTML = ''; box.hidden = true; return; }
+    box.hidden = false;
+    const chip = (key, label) => '<button type="button" class="folder-chip' + (articleFilter === key ? ' active' : '') +
+      '" data-folder="' + esc(key) + '">' + esc(label) + '</button>';
+    box.innerHTML = chip('', '全部') + chip('__none', '未分类') + names.map((n) => chip(n, n)).join('');
+    box.querySelectorAll('.folder-chip').forEach((b) => b.addEventListener('click', () => {
+      articleFilter = b.dataset.folder;
+      renderList();
+    }));
+  }
+
+  function articleItemHTML(a) {
+    const annoCount = Object.keys(a.annotations).length;
+    return '<article class="article-item' + (a.learned ? ' learned' : '') + '" data-id="' + esc(a.id) + '">' +
+      '<div class="article-item-top"><b>' + esc(a.title) + '</b>' +
+      '<div class="article-item-actions">' +
+      '<button class="js-article-learned' + (a.learned ? ' on' : '') + '" type="button" title="' + (a.learned ? '取消已学习' : '标记已学习') + '">' +
+      (a.learned ? '🔖 已学' : '🔖 未学') + '</button>' +
+      '<button class="mini-btn js-article-del" title="删除">🗑</button></div></div>' +
+      '<p class="article-item-sub">' + a.sentences.length + ' 句 · ' + annoCount + ' 条注释 · ' +
+      new Date(a.updatedAt).toLocaleDateString('zh-CN') + '</p></article>';
+  }
+
+  function bindArticleListEvents(list) {
     list.querySelectorAll('.article-item').forEach((item) => {
       const id = item.dataset.id;
       item.addEventListener('click', (e) => {
-        if (e.target.closest('.js-article-del')) return;
+        if (e.target.closest('.js-article-del') || e.target.closest('.js-article-learned')) return;
         currentId = id; renderDetail();
       });
+      const learnBtn = item.querySelector('.js-article-learned');
+      if (learnBtn) learnBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleLearned(id); });
       item.querySelector('.js-article-del').addEventListener('click', (e) => {
         e.stopPropagation();
         const article = articles.find((x) => x.id === id);
@@ -194,12 +226,144 @@ window.ShiciArticles = (function () {
         });
       });
     });
+    list.querySelectorAll('.js-folder-rename').forEach((btn) => btn.addEventListener('click', () => {
+      const f = folders.find((x) => x.id === btn.dataset.id);
+      if (f) openFolderInput(f);
+    }));
+    list.querySelectorAll('.js-folder-del').forEach((btn) => btn.addEventListener('click', () => deleteFolder(btn.dataset.id)));
+  }
+
+  function renderList() {
+    const list = $('articleList');
+    renderFolderFilter();
+    const kw = articleKeyword;
+    const filtered = articles.filter((a) => {
+      if (articleFilter === '__none') { if (a.folder) return false; }
+      else if (articleFilter && a.folder !== articleFilter) return false;
+      if (kw && a.title.toLowerCase().indexOf(kw) === -1) return false;
+      return true;
+    });
+    const count = $('articleCount');
+    if (count) count.textContent = filtered.length === articles.length
+      ? '共 ' + articles.length + ' 篇' : filtered.length + ' / ' + articles.length + ' 篇';
+    if (!filtered.length) {
+      list.innerHTML = '<div class="list-empty">' +
+        (articles.length ? '没有匹配的文章，换个标题或分类试试。' : '还没有文章，点右上「新建文章」粘贴一篇西语美文吧。') + '</div>';
+      return;
+    }
+    // 分组：已建文件夹（按创建顺序）→ 文章里出现过但未建文件夹的分类 → 未分类
+    const names = folders.map((f) => f.name);
+    articles.forEach((a) => { if (a.folder && names.indexOf(a.folder) === -1) names.push(a.folder); });
+    const groups = names.map((n) => ({ name: n, folder: folders.find((f) => f.name === n) || null, items: [] }));
+    groups.push({ name: '未分类', folder: null, items: [], none: true });
+    const noneGroup = groups[groups.length - 1];
+    filtered.forEach((a) => {
+      const g = a.folder ? groups.find((x) => x.name === a.folder) : noneGroup;
+      (g || noneGroup).items.push(a);
+    });
+    const html = [];
+    groups.forEach((g) => {
+      const items = g.items.slice().sort((a, b) => b.updatedAt - a.updatedAt);
+      if (!items.length) return;
+      html.push('<div class="article-group-head"><span class="article-group-name">📁 ' + esc(g.name) +
+        ' <small>(' + items.length + ')</small></span><div class="article-group-actions">' +
+        (g.folder ? '<button class="mini-btn js-folder-rename" data-id="' + esc(g.folder.id) + '" title="重命名">✎</button>' +
+          '<button class="mini-btn js-folder-del" data-id="' + esc(g.folder.id) + '" title="删除文件夹">🗑</button>' : '') +
+        '</div></div>');
+      items.forEach((a) => html.push(articleItemHTML(a)));
+    });
+    list.innerHTML = html.join('');
+    bindArticleListEvents(list);
+  }
+
+  function saveFoldersNow() { S.saveFolders(folders); }
+
+  function openFolderInput(folder) {
+    editingFolder = folder ? folder.id : null;
+    $('folderInputTitle').textContent = folder ? '重命名文件夹' : '新建文件夹';
+    $('fieldFolderName').value = folder ? folder.name : '';
+    U.openModal('modalFolderInput');
+    setTimeout(() => { try { $('fieldFolderName').focus(); } catch (e) { /* 忽略 */ } }, 80);
+  }
+
+  function onFolderSubmit(e) {
+    e.preventDefault();
+    const name = $('fieldFolderName').value.trim();
+    if (!name) { U.toast('请填写文件夹名称'); return; }
+    const dup = folders.find((f) => f.name === name && f.id !== editingFolder);
+    if (dup) { U.toast('已经有同名文件夹了'); return; }
+    if (editingFolder) {
+      const folder = folders.find((f) => f.id === editingFolder);
+      if (!folder) { U.closeModal('modalFolderInput'); return; }
+      const old = folder.name;
+      folder.name = name;
+      if (old !== name) {
+        articles = articles.map((a) => a.folder === old ? Object.assign({}, a, { folder: name, updatedAt: Date.now() }) : a);
+        if (articleFilter === old) articleFilter = name;
+        save();
+      }
+      saveFoldersNow();
+      U.toast('文件夹已重命名');
+    } else {
+      folders.push({ id: S.uid(), name, createdAt: Date.now() });
+      saveFoldersNow();
+      U.toast('文件夹已创建');
+    }
+    editingFolder = null;
+    U.closeModal('modalFolderInput');
+    renderList();
+  }
+
+  function deleteFolder(id) {
+    const folder = folders.find((f) => f.id === id);
+    if (!folder) return;
+    const count = articles.filter((a) => a.folder === folder.name).length;
+    U.confirm('删除文件夹', '确定删除文件夹「' + folder.name + '」吗？' +
+      (count ? '里面 ' + count + ' 篇文章会移到「未分类」，文章本身不会删除。' : ''), () => {
+      folders = folders.filter((f) => f.id !== id);
+      articles = articles.map((a) => a.folder === folder.name ? Object.assign({}, a, { folder: '' }) : a);
+      if (articleFilter === folder.name) articleFilter = '';
+      save(); saveFoldersNow();
+      renderList();
+      U.toast('文件夹已删除');
+    });
+  }
+
+  function toggleLearned(id) {
+    const a = articles.find((x) => x.id === id);
+    if (!a) return;
+    a.learned = !a.learned;
+    save();
+    renderList();
+    if (currentId === id) updateLearnedBtn();
+    U.toast(a.learned ? '已标记为已学习' : '已取消已学习标记');
+  }
+
+  function toggleCurrentLearned() { if (currentId) toggleLearned(currentId); }
+
+  function updateLearnedBtn() {
+    const btn = $('articleLearnedBtn');
+    if (!btn) return;
+    const a = current();
+    btn.textContent = a && a.learned ? '🔖 已学习 ✓' : '🔖 标记已学习';
+    btn.classList.toggle('on', !!(a && a.learned));
+  }
+
+  function fillFolderOptions(selected) {
+    const sel = $('fieldArticleFolder');
+    if (!sel) return;
+    const names = folders.map((f) => f.name);
+    articles.forEach((a) => { if (a.folder && names.indexOf(a.folder) === -1) names.push(a.folder); });
+    sel.innerHTML = '<option value="">未分类</option>' + names.map((n) =>
+      '<option value="' + esc(n) + '">' + esc(n) + '</option>').join('');
+    sel.value = selected || '';
   }
 
   function openEditor(article) {
     H.editingId = article ? article.id : null;
     $('articleEditorTitle').textContent = article ? '编辑文章' : '新建文章';
     $('fieldArticleTitle').value = article ? article.title : '';
+    fillFolderOptions(article ? article.folder : (articleFilter && articleFilter !== '__none' ? articleFilter : ''));
     $('fieldArticleText').value = article ? article.sentences.map((s) => s.original).join('\n') : '';
     $('fieldArticleTranslation').value = article ? (article.translationText || '') : '';
     $('fieldArticleGrammar').value = article ? (article.grammar || '') : '';
@@ -214,6 +378,7 @@ window.ShiciArticles = (function () {
     $('articleListView').hidden = true;
     $('articleDetail').hidden = false;
     $('articleTitle').textContent = a.title;
+    updateLearnedBtn();
     const annoCount = Object.keys(a.annotations).length;
     $('articleWordCount').textContent = annoCount;
     $('articleWordBank').hidden = true;
@@ -634,6 +799,8 @@ window.ShiciArticles = (function () {
 
   function reload() {
     articles = S.loadArticles();
+    folders = S.loadFolders();
+    if (articleFilter && articleFilter !== '__none' && !folders.some((f) => f.name === articleFilter)) articleFilter = '';
     if (currentId && articles.some((a) => a.id === currentId)) renderDetail();
     else showList();
   }

@@ -6,7 +6,8 @@ window.ShiciStorage = (function () {
   const SETTINGS_KEY = 'shici.settings.v1';
   const ARTICLES_KEY = 'shici.articles.v1';
   const LEXICON_KEY = 'shici.lexicon.v1';   // 释义池：只供文章点词查释义，不进复习
-  const SCHEMA_VERSION = 3;
+  const FOLDERS_KEY = 'shici.folders.v1';   // v2.6：文章分类文件夹
+  const SCHEMA_VERSION = 4;
 
   const DEFAULT_SETTINGS = {
     dailyLimit: 0,        // 0 表示不限制（库里所有新词）
@@ -138,6 +139,9 @@ window.ShiciStorage = (function () {
     return {
       id: String(raw.id || uid()),
       title,
+      // v2.6：分类文件夹名（'' = 未分类），learned = 是否已学标记
+      folder: String(raw.folder || '').trim(),
+      learned: !!raw.learned,
       originalText: String(raw.originalText || ''),
       translationText,
       note: String(raw.note || '').trim(),
@@ -182,6 +186,46 @@ window.ShiciStorage = (function () {
       return true;
     } catch (e) {
       console.error('[拾词] 保存文章失败', e);
+      return false;
+    }
+  }
+
+  /* ---------- v2.6：文章分类文件夹 ---------- */
+  function normalizeFolder(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const name = String(raw.name || '').trim();
+    if (!name) return null;
+    return {
+      id: String(raw.id || uid()),
+      name,
+      createdAt: Number(raw.createdAt) > 0 ? Number(raw.createdAt) : Date.now()
+    };
+  }
+
+  function loadFolders() {
+    if (!storageAvailable()) return [];
+    try {
+      const raw = JSON.parse(localStorage.getItem(FOLDERS_KEY) || '[]');
+      if (!Array.isArray(raw)) return [];
+      const seen = new Set();
+      return raw.map(normalizeFolder).filter((f) => {
+        if (!f || seen.has(f.name)) return false;
+        seen.add(f.name);
+        return true;
+      });
+    } catch (e) {
+      console.warn('[拾词] 读取文件夹失败', e);
+      return [];
+    }
+  }
+
+  function saveFolders(folders) {
+    if (!storageAvailable()) return false;
+    try {
+      localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders || []));
+      return true;
+    } catch (e) {
+      console.error('[拾词] 保存文件夹失败', e);
       return false;
     }
   }
@@ -279,7 +323,7 @@ window.ShiciStorage = (function () {
   }
 
   /** 生成备份 JSON 字符串 */
-  function exportData(cards, settings, articles, lexicon) {
+  function exportData(cards, settings, articles, lexicon, folders) {
     return JSON.stringify({
       app: '拾词',
       schemaVersion: SCHEMA_VERSION,
@@ -287,7 +331,8 @@ window.ShiciStorage = (function () {
       settings: settings || loadSettings(),
       cards: cards || loadCards(),
       articles: articles || loadArticles(),
-      lexicon: lexicon || loadLexicon()
+      lexicon: lexicon || loadLexicon(),
+      folders: folders || loadFolders()
     }, null, 2);
   }
 
@@ -342,6 +387,23 @@ window.ShiciStorage = (function () {
       saveArticles(Array.from(aMap.values()));
     }
 
+    // v2.6：文件夹分类。旧备份无 folders 字段时保留本机；同时把文章里用到的分类名补进来，避免分类丢失
+    if (Array.isArray(parsed.folders) || Array.isArray(parsed.articles)) {
+      const fMap = new Map(loadFolders().map((f) => [f.name, f]));
+      if (Array.isArray(parsed.folders)) {
+        parsed.folders.map(normalizeFolder).filter(Boolean).forEach((f) => {
+          if (!fMap.has(f.name)) fMap.set(f.name, f);
+        });
+      }
+      if (Array.isArray(parsed.articles)) {
+        parsed.articles.forEach((a) => {
+          const name = String((a && a.folder) || '').trim();
+          if (name && !fMap.has(name)) fMap.set(name, { id: uid(), name, createdAt: Date.now() });
+        });
+      }
+      saveFolders(Array.from(fMap.values()));
+    }
+
     // 释义池：兼容旧备份（无 lexicon 字段时保留本机现有释义池）
     let lexiconAdded = 0, lexiconUpdated = 0;
     if (Array.isArray(parsed.lexicon)) {
@@ -361,6 +423,7 @@ window.ShiciStorage = (function () {
       localStorage.removeItem(CARDS_KEY);
       localStorage.removeItem(ARTICLES_KEY);
       localStorage.removeItem(LEXICON_KEY);
+      localStorage.removeItem(FOLDERS_KEY);
       return true;
     } catch (e) {
       return false;
@@ -391,6 +454,9 @@ window.ShiciStorage = (function () {
     loadArticles,
     saveArticles,
     normalizeArticle,
+    loadFolders,
+    saveFolders,
+    normalizeFolder,
     loadLexicon,
     saveLexicon,
     normalizeLexiconEntry,
