@@ -78,6 +78,7 @@
     const intro = document.getElementById('lexiconIntro');
     if (intro) intro.hidden = wordTab !== 'lexicon';
     U.clearSelection();
+    if (page === 'plan') renderPlan();
   }
 
   function startSession(mode) {
@@ -145,7 +146,8 @@
     showNextCard();
   }
 
-  /** 首页统计卡整块点击直达：待复习 / 今日新词 / 已记住 */
+  /** v2.8：首页统计卡 —— 待复习/今日新词进入词库式列表页；已记住直达词库列表 */
+  let planMode = 'due';
   function onStat(type) {
     if (type === 'mastered') {
       wordTab = 'mastered';
@@ -153,24 +155,37 @@
       onNav('words');
       return;
     }
-    // 待复习 / 今日新词：整块点击就进入学习页，按对应类别开始新一轮
+    planMode = type === 'new' ? 'new' : 'due';
+    onNav('plan');
+  }
+
+  /** 渲染「今日计划」列表：待复习列到期卡（复习过即移除）；今日新词列今日应学（学过也保留） */
+  function renderPlan() {
     queue = R.buildQueue(cards, settings);
-    const mode = type === 'new' ? 'new' : 'due';
-    const list = mode === 'new' ? queue.newCardsAllowed : queue.dueCards;
+    const isNew = planMode === 'new';
+    const list = isNew ? queue.todayNewList : queue.dueCards;
+    document.getElementById('planTitle').textContent = isNew ? '今日新词' : '待复习';
+    document.getElementById('planSub').textContent = isNew
+      ? '今天需要学的词 · 已学过的也保留在列表中，共 ' + list.length + ' 个'
+      : '今天该复习的词 · 复习过的会自动移出，共 ' + list.length + ' 张';
+    document.getElementById('planStartWrap').hidden = !isNew;
+    U.renderPlanList(list, isNew ? '今天还没有新词，去词库添加吧' : '暂时没有到期的复习，可以点「开始学习」提前复习');
+  }
+
+  /** v2.8：今日新词列表页顶部的「开始学习」——按当前额度学习这批新词 */
+  function startPlanNew() {
+    queue = R.buildQueue(cards, settings);
+    const list = queue.newCardsAllowed.slice();
     newRemainUsed = false;
     session = list.slice();
     sessionIndex = 0;
     onNav('study', { keepSession: true });
     if (list.length) showNextCard();
-    else {
-      // 没有对应卡片也照样完成跳转，给出完成页而不是"点了没反应"
-      U.showReviewEmpty({
-        emoji: '👍',
-        title: mode === 'new' ? '今天的新词都学完了' : '暂时没有到期的复习',
-        desc: mode === 'new' ? '去词库添加新词，或点「开始学习」复习已有的词。' : '可以点「开始学习」提前复习，或去词库添加新词。',
-        doneCount: 0, showContinue: false
-      });
-    }
+    else U.showReviewEmpty({
+      emoji: '👍', title: '今天的新词都学完了',
+      desc: '今天的新词都已学过，去词库添加新词或点「开始学习」复习到期的词。',
+      doneCount: 0, showContinue: false
+    });
   }
 
   function onNav(target, opts) {
@@ -196,6 +211,7 @@
       }
     }
     if (target === 'words') renderAll();
+    if (target === 'plan') renderPlan();
     if (target === 'articles') {
       if (window.ShiciArticles.hasDetail()) window.ShiciArticles.renderDetail();
       else window.ShiciArticles.renderList();
@@ -524,7 +540,7 @@
       onSubmit, onDelete, onBatchDelete, onBatchMastered,
       onEdit: (id) => { editingId = id; U.openEditor(getCard(id)); },
       onFlip: () => U.flipCard(settings.autoSpeak, settings.voiceURI),
-      onFeedback, onNext, onContinue, onNav, onStat,
+      onFeedback, onNext, onContinue, onNav, onStat, startPlanNew,
       onSearch: (q) => { searchText = q; U.renderWords(filteredWords()); U.clearSelection(); },
       onFilter: (v) => { filterValue = v; U.renderWords(filteredWords()); U.clearSelection(); },
       onTab: (t) => {

@@ -74,8 +74,11 @@ window.ShiciUI = (function () {
   function updateStats(state) {
     const q = state.queue, cards = state.cards;
     const mastered = cards.filter((c) => R.isMastered(c)).length;
-    $('statDue').textContent = q ? q.count : 0;
-    $('statNewToday').textContent = q ? q.todayNewCount : 0;
+    // v2.8：首页数字与列表页实际条数一致
+    const dueCount = q ? q.dueCount : 0;
+    const newCount = q ? q.todayNewList.length : 0;
+    $('statDue').textContent = dueCount;
+    $('statNewToday').textContent = newCount;
     $('statMastered').textContent = mastered;
     $('tabPendingCount').textContent = cards.length - mastered;
     $('tabMasteredCount').textContent = mastered;
@@ -87,8 +90,8 @@ window.ShiciUI = (function () {
     if (reviewSub) reviewSub.textContent = count > 0 ? '有 ' + count + ' 张待学' : '暂无到期卡片';
     const heroTitle = $('heroTitle'), heroDesc = $('heroDesc');
     if (q && q.count > 0) {
-      heroTitle.textContent = '有 ' + q.count + ' 张卡片等你复习。';
-      heroDesc.textContent = '先翻面回忆，再按熟练程度安排下次复习。';
+      heroTitle.textContent = '有 ' + q.count + ' 张卡片等你学习。';
+      heroDesc.textContent = '先学最近加入的新词，再复习到期的卡片。';
     } else {
       heroTitle.textContent = '让每个生词都记住。';
       heroDesc.textContent = '随手收集词句，用间隔复习把它们记住。';
@@ -188,6 +191,18 @@ window.ShiciUI = (function () {
     }
     list.innerHTML = cards.map((c) => mode === 'lexicon' ? lexiconItemHTML(c) : cardItemHTML(c)).join('');
     bindList(list, mode);
+  }
+
+  /** v2.8：统计卡列表（待复习 / 今日新词），复用词库条目样式，不带批量勾选 */
+  function renderPlanList(cards, emptyText) {
+    const list = $('planList');
+    if (!cards.length) {
+      list.innerHTML = '<div class="list-empty">' + esc(emptyText || '暂时没有卡片') + '</div>';
+      return;
+    }
+    list.innerHTML = cards.map((c) => cardItemHTML(c)).join('');
+    bindList(list);
+    list.querySelectorAll('.card-check').forEach((el) => { el.hidden = true; });
   }
 
   function renderRecent(cards) {
@@ -432,6 +447,11 @@ window.ShiciUI = (function () {
     $('heroStartBtn').addEventListener('click', () => H.onNav && H.onNav('study'));
     $('quickAdd').addEventListener('click', () => { clearSelection(); openEditor(null); });
     $('quickReview').addEventListener('click', () => H.onNav && H.onNav('study'));
+    // v2.8：计划列表页
+    const planBack = $('planBackBtn');
+    if (planBack) planBack.addEventListener('click', () => H.onNav && H.onNav('home'));
+    const planStart = $('planStartBtn');
+    if (planStart) planStart.addEventListener('click', () => H.startPlanNew && H.startPlanNew());
     $('addWordBtn').addEventListener('click', () => { clearSelection(); openEditor(null); });
     $('btnAddFromEmpty').addEventListener('click', () => openEditor(null));
     $('helpBtn').addEventListener('click', () => openModal('modalHelp'));
@@ -590,7 +610,7 @@ window.ShiciUI = (function () {
 
   return {
     init, $, toast, closeModal, openModal, confirm, switchPage, updateStats, setWordTab,
-    renderWords, renderRecent, updateBatchBar, clearSelection, getSelected,
+    renderWords, renderRecent, renderPlanList, updateBatchBar, clearSelection, getSelected,
     setCard, flipCard, revealAnswer, isFlipped, showNextButton, showReviewEmpty, openEditor, openLimit, getEditorValues,
     showImportPreview, loadVoices, speak, fillSettings, setTheme, esc
   };

@@ -121,13 +121,18 @@ window.ShiciReview = (function () {
 
   /**
    * 构建今日学习队列。
-   * 优先级：短间隔到期 > 普通到期 > 新词 > 未到期的未掌握卡（仅「继续学习」时用）
+   * v2.8：顺序改为「最近加入的新词在前，到期复习在后」。
+   * 优先级：新词（按加入时间倒序，最近的先学）> 短间隔到期 > 普通到期 > 未到期的未掌握卡。
+   * 统计卡另有列表口径：dueCount = 实际待复习数；todayNewList = 今日新词（含今天已学的）。
    */
   function buildQueue(cards, settings) {
     const now = Date.now();
     const today = todayStart();
     const limit = Number(settings && settings.dailyLimit) || 0;
-    const todayNewCount = cards.filter((c) => c.firstStudiedAt && c.firstStudiedAt >= today).length;
+    // 今天已经第一次学过的新词（level 可能已 >0），今日新词列表里要保留显示
+    const todayNewCards = cards.filter((c) => c.firstStudiedAt && c.firstStudiedAt >= today)
+      .sort((a, b) => b.createdAt - a.createdAt);
+    const todayNewCount = todayNewCards.length;
 
     const dueCards = [];
     const freshNew = [];
@@ -148,24 +153,31 @@ window.ShiciReview = (function () {
       if (as) return shortDue(a, b);
       return a.nextReview - b.nextReview;
     });
-    freshNew.sort((a, b) => a.createdAt - b.createdAt);
+    // v2.8：最近加入的新词排在最前面
+    freshNew.sort((a, b) => b.createdAt - a.createdAt);
     extraCards.sort((a, b) => a.nextReview - b.nextReview);
 
     // 软上限：先按剩余额度放行，超额的新词留在 hasMore 里由用户决定是否继续
     const remaining = Math.max(0, limit - todayNewCount);
     const newCardsAllowed = limit > 0 ? freshNew.slice(0, remaining) : freshNew.slice();
     const newCardsRemain = limit > 0 ? freshNew.slice(remaining) : [];
+    // v2.8：今日新词列表口径 = 今天已学的 + 今天待学的（学过也显示），统一按加入时间倒序
+    const todayNewList = todayNewCards.concat(newCardsAllowed).sort((a, b) => b.createdAt - a.createdAt);
 
     return {
       dueCards,
       newCardsAllowed,
       newCardsRemain,
       extraCards,
-      recommended: dueCards.concat(newCardsAllowed),
+      todayNewCards,
+      todayNewList,
+      // v2.8：开始学习 = 先新词后复习
+      recommended: newCardsAllowed.concat(dueCards),
       todayNewCount,
       limit,
       hasMoreNew: newCardsRemain.length > 0,
-      count: dueCards.length + newCardsAllowed.length
+      count: dueCards.length + newCardsAllowed.length,
+      dueCount: dueCards.length
     };
   }
 
