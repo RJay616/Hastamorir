@@ -420,6 +420,10 @@ body.dark .article-word.annotated { background: #4a4020; }
 .ai-step { margin-bottom: 14px; }
 .ai-step-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .ai-step-head b { font-size: 13px; }
+.ai-step-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+.ai-copy-hint { margin-top: 7px; font-size: 12px; line-height: 1.6; color: #8a5a00; background: #fff4d6;
+  border: 1px solid #f2cf7a; border-radius: 9px; padding: 8px 10px; }
+.ai-copy-hint b { color: #8a5a00; }
 .ai-prompt { width: 100%; border: 1px solid var(--border); border-radius: 10px; background: var(--bg);
   color: var(--text); padding: 10px 11px; font-size: 13px; font-family: inherit; line-height: 1.6;
   resize: vertical; outline: none; }

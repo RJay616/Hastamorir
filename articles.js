@@ -33,6 +33,19 @@ window.ShiciArticles = (function () {
       const box = $('aiPromptText');
       copyText(box.value, box, '提示词已复制，粘贴到 WorkBuddy 发送即可');
     });
+    // v2.4：受限环境（预览面板 / iframe）里自动复制可能被拦截，给一个始终可用的全选入口
+    $('btnSelectAll').addEventListener('click', () => {
+      const box = $('aiPromptText');
+      try {
+        box.readOnly = false;
+        box.focus({ preventScroll: true });
+        box.select();
+        if (box.setSelectionRange) box.setSelectionRange(0, box.value.length);
+        box.scrollTop = 0;
+      } catch (e) { /* 忽略 */ }
+      const hint = $('aiCopyHint'); if (hint) hint.hidden = false;
+      U.toast('已全选，请长按选择「拷贝」或按 Ctrl / ⌘ + C');
+    });
     $('btnApplyAiResult').addEventListener('click', applyAiResult);
     $('articleShowWords').addEventListener('click', () => {
       const box = $('articleWordBank');
@@ -438,43 +451,69 @@ window.ShiciArticles = (function () {
     '以下是需要解读的文章：'
   ].join('\n');
 
-  /** v2.3：复制兜底链 —— 点击手势内先用 execCommand（兼容性最好），失败再试 Clipboard API，最后选中全文让用户手动复制 */
+  /** v2.4：复制兜底链 —— 优先在可见文本框上用 execCommand，失败再试 Clipboard API；
+   *  都失败就解除只读 + 全选 + 常驻提示，保证预览面板/iframe 里也能手动复制到剪贴板 */
   function copyText(text, selectEl, successMsg) {
     if (!text) return;
     const okMsg = successMsg || '已复制';
+    const hint = $('aiCopyHint');
+    if (hint) hint.hidden = true;
+
     const fail = () => {
       if (selectEl) {
         try {
+          selectEl.readOnly = false;
           selectEl.focus({ preventScroll: true });
           selectEl.select();
           if (selectEl.setSelectionRange) selectEl.setSelectionRange(0, selectEl.value.length);
+          selectEl.scrollTop = 0;
+          if (selectEl.scrollIntoView) selectEl.scrollIntoView({ block: 'center' });
         } catch (e) { /* 忽略选中失败 */ }
+        if (selectEl.id === 'aiPromptText' && hint) hint.hidden = false;
       }
-      U.toast(selectEl ? '已选中全文，请按 Ctrl / ⌘ + C 复制' : '复制失败，请手动复制');
+      U.toast(selectEl ? '已全选，请长按或按 Ctrl / ⌘ + C 复制' : '复制失败，请手动复制');
     };
+
     const legacy = () => {
-      let ta = null;
+      const useVisible = !!(selectEl && selectEl.tagName === 'TEXTAREA');
+      let ta = null, restore = null;
       try {
-        ta = document.createElement('textarea');
-        ta.value = text;
-        ta.contentEditable = 'true';
-        ta.style.position = 'fixed';
-        ta.style.top = '0';
-        ta.style.left = '-9999px';
-        ta.style.opacity = '0';
-        ta.style.fontSize = '16px';
-        document.body.appendChild(ta);
+        if (useVisible) {
+          // 可见文本框更容易被 iOS / 内嵌浏览器允许选中复制
+          restore = { ro: selectEl.readOnly };
+          selectEl.readOnly = false;
+          if (selectEl.value !== text) selectEl.value = text;
+          ta = selectEl;
+        } else {
+          ta = document.createElement('textarea');
+          ta.value = text;
+          ta.contentEditable = 'true';
+          ta.style.position = 'fixed';
+          ta.style.top = '0';
+          ta.style.left = '0';
+          ta.style.width = '1px';
+          ta.style.height = '1px';
+          ta.style.opacity = '0';
+          ta.style.fontSize = '16px';
+          document.body.appendChild(ta);
+        }
         ta.focus({ preventScroll: true });
         ta.select();
         if (ta.setSelectionRange) ta.setSelectionRange(0, ta.value.length);
         const ok = !!document.execCommand('copy');
-        document.body.removeChild(ta);
+        if (!useVisible && ta.parentNode) ta.parentNode.removeChild(ta);
+        if (useVisible && restore) {
+          selectEl.readOnly = restore.ro;
+          if (selectEl.setSelectionRange) selectEl.setSelectionRange(0, selectEl.value.length);
+        }
         return ok;
       } catch (e) {
-        if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+        if (!useVisible && ta && ta.parentNode) ta.parentNode.removeChild(ta);
+        if (useVisible && restore) { try { selectEl.readOnly = restore.ro; } catch (_) {} }
         return false;
       }
     };
+
     if (legacy()) { U.toast(okMsg); return; }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       try {
