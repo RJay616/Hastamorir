@@ -27,11 +27,11 @@ window.ShiciArticles = (function () {
     $('articleAiDecode').addEventListener('click', openAiDecode);
     $('articleGrammarCopy').addEventListener('click', () => {
       const a = current(); if (!a || !a.grammar) return;
-      copyText(a.grammar);
+      copyText(a.grammar, null, '语法已复制');
     });
     $('btnCopyPrompt').addEventListener('click', () => {
-      copyText($('aiPromptText').value);
-      U.toast('提示词已复制，粘贴到 WorkBuddy 发送即可');
+      const box = $('aiPromptText');
+      copyText(box.value, box, '提示词已复制，粘贴到 WorkBuddy 发送即可');
     });
     $('btnApplyAiResult').addEventListener('click', applyAiResult);
     $('articleShowWords').addEventListener('click', () => {
@@ -122,15 +122,7 @@ window.ShiciArticles = (function () {
     });
     $('actCopyWord').addEventListener('click', () => {
       if (!selectedWord) return;
-      const text = selectedWord.text;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => U.toast('已复制')).catch(() => U.toast('复制失败'));
-      } else {
-        const ta = document.createElement('textarea');
-        ta.value = text; document.body.appendChild(ta); ta.select();
-        try { document.execCommand('copy'); U.toast('已复制'); } catch (e) { U.toast('复制失败'); }
-        document.body.removeChild(ta);
-      }
+      copyText(selectedWord.text);
     });
 
     $('wordInputForm').addEventListener('submit', (e) => {
@@ -446,16 +438,49 @@ window.ShiciArticles = (function () {
     '以下是需要解读的文章：'
   ].join('\n');
 
-  function copyText(text) {
+  /** v2.3：复制兜底链 —— 点击手势内先用 execCommand（兼容性最好），失败再试 Clipboard API，最后选中全文让用户手动复制 */
+  function copyText(text, selectEl, successMsg) {
     if (!text) return;
+    const okMsg = successMsg || '已复制';
+    const fail = () => {
+      if (selectEl) {
+        try {
+          selectEl.focus({ preventScroll: true });
+          selectEl.select();
+          if (selectEl.setSelectionRange) selectEl.setSelectionRange(0, selectEl.value.length);
+        } catch (e) { /* 忽略选中失败 */ }
+      }
+      U.toast(selectEl ? '已选中全文，请按 Ctrl / ⌘ + C 复制' : '复制失败，请手动复制');
+    };
+    const legacy = () => {
+      let ta = null;
+      try {
+        ta = document.createElement('textarea');
+        ta.value = text;
+        ta.contentEditable = 'true';
+        ta.style.position = 'fixed';
+        ta.style.top = '0';
+        ta.style.left = '-9999px';
+        ta.style.opacity = '0';
+        ta.style.fontSize = '16px';
+        document.body.appendChild(ta);
+        ta.focus({ preventScroll: true });
+        ta.select();
+        if (ta.setSelectionRange) ta.setSelectionRange(0, ta.value.length);
+        const ok = !!document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) {
+        if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+        return false;
+      }
+    };
+    if (legacy()) { U.toast(okMsg); return; }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => U.toast('已复制')).catch(() => U.toast('复制失败，请手动选择'));
-    } else {
-      const ta = document.createElement('textarea');
-      ta.value = text; document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); U.toast('已复制'); } catch (e) { U.toast('复制失败，请手动选择'); }
-      document.body.removeChild(ta);
-    }
+      try {
+        navigator.clipboard.writeText(text).then(() => U.toast(okMsg)).catch(fail);
+      } catch (e) { fail(); }
+    } else fail();
   }
 
   function openAiDecode() {
