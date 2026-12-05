@@ -176,6 +176,7 @@ window.ShiciArticles = (function () {
     currentId = null;
     $('articleListView').hidden = false;
     $('articleDetail').hidden = true;
+    $('articleBack').hidden = true;
     renderList();
   }
 
@@ -377,6 +378,7 @@ window.ShiciArticles = (function () {
     if (!a) { showList(); return; }
     $('articleListView').hidden = true;
     $('articleDetail').hidden = false;
+    $('articleBack').hidden = false;
     $('articleTitle').textContent = a.title;
     updateLearnedBtn();
     const annoCount = Object.keys(a.annotations).length;
@@ -583,7 +585,8 @@ window.ShiciArticles = (function () {
   }
 
   /* ---------- AI 解读（路线一：提示词复制到 WorkBuddy，结果粘回拆分） ---------- */
-  // v2.2：按用户固定文案重写；例句中的西语变位顺手补全重音（hablé / habló / habláis / hablaron）
+  // v2.7：按用户最新固定文案重写；新增名词单复数/阴阳性、相关词两条规则。
+  // 变位示例沿用已补正的重音；词表统一写在一行（用「；」分隔），不再要求 AI 换行输出。
   const PROMPT_TEMPLATE = [
     '请按以下规则解读这篇西语文章，输出严格分为三个部分。',
     '',
@@ -598,19 +601,18 @@ window.ShiciArticles = (function () {
     '',
     '【第三部分：三列词表】',
     '提取文中所有单词、语法词组、固定搭配、常用句子，按词去重（同一词只保留一条，不同用法合并到语法说明里）。',
-    '每行严格按以下格式，不要加序号、不要加任何多余文字：',
+    '每行严格按以下格式，不要加序号、不要加任何多余文字，每条必须写在同一行：',
     '单词 | 含义 | 语法说明',
     '',
     '格式细节：',
     '- 分隔符是「空格 + 竖线 + 空格」，两侧各一个空格',
     '- 第一列只写词或词组本身，不写词性标注（写 hablar，不写 hablar（动词原形））',
     '- 第三列注明语法类别：动词原形、介词短语、名词、常用句式等',
-    '- 动词变位必须写明：原型是哪个词、当前是什么人称什么时态，并把变位词逐个列出，用 / 隔开，放在第三列，最好有换行，看起来整齐点。例如：',
-    '  hablar | 说话 | 动词原形；该动词为过去时第一人称单数；只需要陈述式现在时和简单过去时的各人称变位。文章里有 hablé，则这样写：',
-    '  hablar | 说话 | 动词原形；该动词为过去时第一人称单数；',
-    '  陈述式现在时变位：hablo / hablas / habla / hablamos / habláis / hablan；',
-    '  陈述式简单过去时变位：hablé / hablaste / habló / hablamos / hablasteis / hablaron',
-    '- 词组示例：antes de | 在……之前 | 介词短语，后跟动词原形或名词',
+    '- 动词变位必须写明：原型是哪个词、当前是什么人称什么时态，并把变位词逐个列出，用 / 隔开，放在第三列；只需要陈述式现在时和简单过去时的各人称变位。例如文章里有 hablé，则写：',
+    '  hablar | 说话 | 动词原形；该动词为过去时第一人称单数；陈述式现在时变位：hablo / hablas / habla / hablamos / habláis / hablan；陈述式简单过去时变位：hablé / hablaste / habló / hablamos / hablasteis / hablaron',
+    '- 词组或固定搭配示例：antes de | 在……之前 | 介词短语，后跟动词原形或名词；造句一（翻译中文）；造句二（翻译中文）',
+    '- 名词：如果是复数，在语法说明里注明单数形式；如果是单数，注明复数形式；如果是阳性，注明阴性形式；如果是阴性，注明阳性形式',
+    '- 相关词：如果有相关的动词，也一并列出（形容词 cansado → 动词原形 cansar；形容词 emocionado → 动词原形 emocionar；名词 entrenamiento → 动词原形 entrenar），其他词也一样',
     '- 不要输出三列以外的任何内容',
     '',
     '以下是需要解读的文章：'
