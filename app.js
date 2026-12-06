@@ -249,7 +249,7 @@
       // 词库里的词也支持标记：把词形写进释义池，标记为认识，用来抑制文章提示
       const card = cards.find((c) => S.phraseKey(c.front) === key);
       if (!card) { U.toast('这个词还不在词库或释义池里'); return; }
-      lexicon.unshift({ id: S.uid(), front: card.front, back: card.back, extra: card.extra || '', known: true, source: 'manual', createdAt: Date.now(), updatedAt: Date.now() });
+      lexicon.unshift({ id: S.uid(), front: card.front, back: card.back, extra: card.extra || '', meanings: [], known: true, source: 'manual', createdAt: Date.now(), updatedAt: Date.now() });
     } else entry.known = true;
     saveLex();
     U.toast('已标记为认识，文章里不再高亮提示');
@@ -274,14 +274,15 @@
     if (window.ShiciArticles && window.ShiciArticles.hasDetail()) window.ShiciArticles.renderDetail();
   }
 
-  /** 确保词库里的词在释义池也有一份（释义池 = 所有见过的词，词库 = 要背的词） */
+  /** 确保词库里的词在释义池也有一份（释义池 = 所有见过的词，词库 = 要背的词）；同词形不同含义合并为另义 */
   function ensureLexiconCopy(front, back, extra, source) {
     const k = S.phraseKey(front);
     if (!k) return false;
-    if (lexicon.some((e) => S.phraseKey(e.front) === k)) return false;
+    const existing = lexicon.find((e) => S.phraseKey(e.front) === k);
+    if (existing) return S.mergeLexiconMeaning(existing, back);
     const now = Date.now();
     lexicon.unshift({
-      id: S.uid(), front, back, extra: extra || '', known: false,
+      id: S.uid(), front, back, extra: extra || '', known: false, meanings: [],
       source: source || 'card', createdAt: now, updatedAt: now
     });
     return true;
@@ -307,25 +308,32 @@
     doAdd();
   }
 
-  /** 智能识别保存：所有词都进释义池；勾选的额外进词库；按词形去重 */
+  /** 智能识别保存：所有词都进释义池；勾选的额外进词库；同词形不同含义合并到 meanings */
   function onSmartSave(payload) {
     const lexDrafts = Array.isArray(payload.lexicon) ? payload.lexicon : [];
     const cardDrafts = Array.isArray(payload.cards) ? payload.cards : [];
     if (!lexDrafts.length && !cardDrafts.length) { U.toast('没有可保存的词条'); return false; }
     const now = Date.now();
     const vocabKeys = new Set(cards.map((c) => S.phraseKey(c.front)));
-    const lexKeys = new Set(lexicon.map((e) => S.phraseKey(e.front)));
-    let lexAdded = 0, cardAdded = 0, skipped = 0;
+    const lexMap = new Map();
+    lexicon.forEach((e) => { const k = S.phraseKey(e.front); if (k) lexMap.set(k, e); });
+    let lexAdded = 0, lexMerged = 0, cardAdded = 0, skipped = 0;
 
-    // ① 所有词（含勾选要背的）先进入释义池，保证释义池是所有词的全集
+    // ① 所有词（含勾选要背的）先进入释义池；同词形不同含义追加为「另义」，相同含义才跳过
     lexDrafts.concat(cardDrafts).forEach((d) => {
       const k = S.phraseKey(d.front);
-      if (lexKeys.has(k)) return; // 释义池已有，不重复加；词库去重不影响释义池
-      lexKeys.add(k);
-      lexicon.unshift({
+      if (!k) return;
+      const existing = lexMap.get(k);
+      if (existing) {
+        if (S.mergeLexiconMeaning(existing, d.back)) lexMerged++;
+        return;
+      }
+      const entry = {
         id: S.uid(), front: d.front, back: d.back, extra: d.extra || '', known: false,
-        source: 'smart', createdAt: now + lexAdded, updatedAt: now + lexAdded
-      });
+        meanings: [], source: 'smart', createdAt: now + lexAdded, updatedAt: now + lexAdded
+      };
+      lexMap.set(k, entry);
+      lexicon.unshift(entry);
       lexAdded++;
     });
 
@@ -343,7 +351,8 @@
       cardAdded++;
     });
     saveLex(); save(); renderAll();
-    U.toast('释义池 +' + lexAdded + '，词库 +' + cardAdded + (skipped ? '，跳过重复 ' + skipped : ''));
+    U.toast('释义池 +' + lexAdded + (lexMerged ? '，合并另义 ' + lexMerged : '') +
+      '，词库 +' + cardAdded + (skipped ? '，跳过重复 ' + skipped : ''));
     return true;
   }
 

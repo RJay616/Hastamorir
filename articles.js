@@ -579,7 +579,10 @@ window.ShiciArticles = (function () {
       $('wordMeaningTag').textContent = hit.viaForm ? '词形匹配' : (hit.known ? '已认识' : '');
       $('wordMeaningText').textContent = hit.back;
       const ex = $('wordMeaningExtra');
-      if (hit.extra) { ex.textContent = '🔤 ' + hit.extra; ex.hidden = false; } else ex.hidden = true;
+      const extraBits = [];
+      if (hit.meanings && hit.meanings.length) extraBits.push('＋ 另义：' + hit.meanings.join('；'));
+      if (hit.extra) extraBits.push('🔤 ' + hit.extra);
+      if (extraBits.length) { ex.textContent = extraBits.join('  '); ex.hidden = false; } else ex.hidden = true;
       $('actMarkKnown').hidden = !(hit.source === 'lexicon' && !hit.known);
     } else {
       card.hidden = true;

@@ -142,6 +142,7 @@ window.ShiciUI = (function () {
           '</div>' +
           '<h3 class="card-front">' + esc(e.front) + '</h3>' +
           '<p class="card-back">' + esc(e.back) + '</p>' +
+          (e.meanings && e.meanings.length ? '<p class="card-extra lexicon-other">＋ 另义：' + esc(e.meanings.join('；')) + '</p>' : '') +
           (e.extra ? '<p class="card-extra">🔤 ' + esc(e.extra) + '</p>' : '') +
           '<div class="card-meta">' +
             '<span class="meta-time">' + (e.source === 'smart' ? '智能识别' : '手动添加') + '</span>' +

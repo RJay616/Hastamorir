@@ -255,11 +255,32 @@ window.ShiciStorage = (function () {
       front,
       back,
       extra: String(raw.extra || '').trim(),
+      // v3.1：同一词形的其他含义。back 保留第一次导入的主释义，其余放这里
+      meanings: Array.isArray(raw.meanings)
+        ? raw.meanings.map((m) => String(m || '').trim()).filter((m) => m && m !== back)
+        : [],
       known: raw.known === true,
       source: String(raw.source || 'smart'),
       createdAt: Number(raw.createdAt) > 0 ? Number(raw.createdAt) : now,
       updatedAt: Number(raw.updatedAt) > 0 ? Number(raw.updatedAt) : now
     };
+  }
+
+  /**
+   * v3.1：同词形不同含义合并。主释义留在 back，新含义追加到 meanings。
+   * 用 phraseKey 之外的精确文本比较，完全相同的含义不重复追加。
+   * @returns {boolean} 是否确实新增了一条含义
+   */
+  function mergeLexiconMeaning(entry, back) {
+    if (!entry || typeof entry !== 'object') return false;
+    const text = String(back || '').trim();
+    if (!text) return false;
+    const pool = [entry.back].concat(Array.isArray(entry.meanings) ? entry.meanings : []);
+    if (pool.some((m) => String(m || '').trim() === text)) return false;
+    if (!Array.isArray(entry.meanings)) entry.meanings = [];
+    entry.meanings.push(text);
+    entry.updatedAt = Date.now();
+    return true;
   }
 
   function loadLexicon() {
@@ -310,6 +331,7 @@ window.ShiciStorage = (function () {
     if (!key) return null;
     const mk = (source, item, viaForm) => ({
       source, front: item.front, back: item.back, extra: item.extra || '',
+      meanings: source === 'lexicon' && Array.isArray(item.meanings) ? item.meanings.slice() : [],
       known: source === 'lexicon' ? !!item.known : false,
       viaForm: !!viaForm
     });
@@ -464,6 +486,7 @@ window.ShiciStorage = (function () {
     loadLexicon,
     saveLexicon,
     normalizeLexiconEntry,
+    mergeLexiconMeaning,
     lookupMeaning,
     phraseKey,
     splitSentences,
