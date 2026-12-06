@@ -516,6 +516,8 @@
    * v2.9：首次打开写入，不覆盖已有数据。
    * v3.0：seed.version=2 时，把同 id 内置文章的「原文 / 词汇备注」升级为清洗版，
    *       但保留用户自己的译文、语法、笔记与已学状态；用户自建文章不受影响。
+   * v3.1：seed.version=4 时，再把 5 篇文章正文同步为修正版 Word 的准确文本，
+   *       同样只改原文与词汇备注，用户填写的译文、语法、笔记和已学状态全部保留。
    */
   function seedDefaultArticles() {
     const seed = window.ShiciSeedArticles;
