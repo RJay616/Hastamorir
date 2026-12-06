@@ -21,6 +21,24 @@ window.ShiciArticles = (function () {
 
   function esc(s) { return U.esc(s); }
 
+  /** v3.2：从标题提取前导数字序号，没有返回 null */
+  function titleSeq(a) {
+    const m = String((a && a.title) || '').trim().match(/^(\d+)/);
+    return m ? parseInt(m[1], 10) : null;
+  }
+
+  /** v3.2：列表排序——有序号按数字升序（小在上），无序号按创建时间升序（后添加在下）；有序号的排在无序号前 */
+  function articleSortCompare(a, b) {
+    const sa = titleSeq(a), sb = titleSeq(b);
+    if (sa !== null && sb !== null) {
+      if (sa !== sb) return sa - sb;
+      return (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0);
+    }
+    if (sa !== null) return -1;
+    if (sb !== null) return 1;
+    return (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0);
+  }
+
   function save() { S.saveArticles(articles); }
   function current() { return articles.find((a) => a.id === currentId); }
 
@@ -270,7 +288,7 @@ window.ShiciArticles = (function () {
     lastAutoOpen = autoOpen;
     const html = [];
     groups.forEach((g) => {
-      const items = g.items.slice().sort((a, b) => b.updatedAt - a.updatedAt);
+      const items = g.items.slice().sort(articleSortCompare);
       if (!items.length) return;
       const open = autoOpen ? !forcedCollapsed.has(g.name) : folderOpenState.get(g.name) === true;
       html.push('<div class="article-group-head"><span class="article-group-name js-folder-toggle' + (open ? ' is-open' : '') +
@@ -617,6 +635,7 @@ window.ShiciArticles = (function () {
   // 变位示例沿用已补正的重音；词表统一写在一行（用「；」分隔），不再要求 AI 换行输出。
   const PROMPT_TEMPLATE = [
     '请按以下规则解读这篇西语文章，输出严格分为三个部分。',
+    '有拼写错误请根据语义自动更改过来。',
     '',
     '【第一部分：逐句对照】',
     '提取原文，逐句翻译，每句译文必须完整写全、不要省略或截断，格式：',
