@@ -117,8 +117,12 @@ window.ShiciStorage = (function () {
         original: String(s.original || '').trim()
       })).filter((s) => s.original);
     }
-    if (!sentences.length && raw.original) {
-      sentences = splitSentences(String(raw.original)).map((o) => ({ id: uid(), original: o }));
+    // v3.1 修复：内置文章只有 originalText、没有 sentences（详情页按 sentences 渲染原文），
+    // 导致只剩标题、原文空白。这里从 originalText 兜底重建句子，
+    // 同时修复已存进 localStorage、sentences 为空的老数据。
+    if (!sentences.length) {
+      const src = String(raw.originalText || raw.original || '');
+      if (src.trim()) sentences = splitSentences(src).map((o) => ({ id: uid(), original: o }));
     }
     // v2.0：译文改为整段字段；旧备份里逐句 translation 迁移过来，避免丢失
     let translationText = String(raw.translationText || '').trim();
