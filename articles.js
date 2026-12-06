@@ -11,6 +11,9 @@ window.ShiciArticles = (function () {
   let articleFilter = '';    // v2.6：''=全部，'__none'=未分类，其他=文件夹名
   let articleKeyword = '';   // v2.6：标题检索（小写）
   let editingFolder = null;  // v2.6：正在重命名的文件夹 id
+  const folderOpenState = new Map(); // 全部视图下用户点开的分组（默认全收起）
+  const forcedCollapsed = new Set(); // 搜索/筛选视图下用户手动收起的分组
+  let lastAutoOpen = false;
   let currentId = null;
   let H = {};
   let selectedWord = null;   // { text, key, sentenceId }
@@ -262,18 +265,40 @@ window.ShiciArticles = (function () {
       const g = a.folder ? groups.find((x) => x.name === a.folder) : noneGroup;
       (g || noneGroup).items.push(a);
     });
+    const autoOpen = !!kw || (!!articleFilter && articleFilter !== '__none');
+    if (lastAutoOpen && !autoOpen) forcedCollapsed.clear();
+    lastAutoOpen = autoOpen;
     const html = [];
     groups.forEach((g) => {
       const items = g.items.slice().sort((a, b) => b.updatedAt - a.updatedAt);
       if (!items.length) return;
-      html.push('<div class="article-group-head"><span class="article-group-name">📁 ' + esc(g.name) +
+      const open = autoOpen ? !forcedCollapsed.has(g.name) : folderOpenState.get(g.name) === true;
+      html.push('<div class="article-group-head"><span class="article-group-name js-folder-toggle' + (open ? ' is-open' : '') +
+        '" data-name="' + esc(g.name) + '" role="button" tabindex="0" title="点击展开/收起"><span class="folder-caret">' +
+        (open ? '▾' : '▸') + '</span> 📁 ' + esc(g.name) +
         ' <small>(' + items.length + ')</small></span><div class="article-group-actions">' +
         (g.folder ? '<button class="mini-btn js-folder-rename" data-id="' + esc(g.folder.id) + '" title="重命名">✎</button>' +
           '<button class="mini-btn js-folder-del" data-id="' + esc(g.folder.id) + '" title="删除文件夹">🗑</button>' : '') +
         '</div></div>');
-      items.forEach((a) => html.push(articleItemHTML(a)));
+      if (open) items.forEach((a) => html.push(articleItemHTML(a)));
     });
     list.innerHTML = html.join('');
+    list.querySelectorAll('.js-folder-toggle').forEach((el) => {
+      const toggle = () => {
+        const name = el.dataset.name;
+        const isOpen = el.classList.contains('is-open');
+        if (autoOpen) {
+          if (isOpen) forcedCollapsed.add(name); else forcedCollapsed.delete(name);
+        } else {
+          folderOpenState.set(name, !isOpen);
+        }
+        renderList();
+      };
+      el.addEventListener('click', toggle);
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+      });
+    });
     bindArticleListEvents(list);
   }
 
