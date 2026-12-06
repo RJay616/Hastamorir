@@ -511,13 +511,22 @@
     });
   }
 
-  /** v2.9：首次打开时写入内置默认文章（5 章 137 篇），不覆盖已有数据 */
+  /**
+   * 内置默认文章（5 章 137 篇）。
+   * v2.9：首次打开写入，不覆盖已有数据。
+   * v3.0：seed.version=2 时，把同 id 内置文章的「原文 / 词汇备注」升级为清洗版，
+   *       但保留用户自己的译文、语法、笔记与已学状态；用户自建文章不受影响。
+   */
   function seedDefaultArticles() {
     const seed = window.ShiciSeedArticles;
     const FLAG = 'shici.seeded.v1';
+    const VER_FLAG = 'shici.seed.version';
     if (!seed || !S.storageAvailable()) return;
     try {
-      if (localStorage.getItem(FLAG) === '1') return;
+      const firstTime = localStorage.getItem(FLAG) !== '1';
+      const needUpgrade = Number(localStorage.getItem(VER_FLAG) || 0) < (seed.version || 1);
+      if (!firstTime && !needUpgrade) return;
+
       const folders = S.loadFolders();
       const folderNames = new Set(folders.map((f) => f.name));
       (seed.folders || []).forEach((f) => {
@@ -527,16 +536,26 @@
         }
       });
       S.saveFolders(folders);
+
       const articles = S.loadArticles();
-      const ids = new Set(articles.map((a) => a.id));
-      (seed.articles || []).forEach((a) => {
-        if (!ids.has(a.id)) {
-          articles.push(S.normalizeArticle(a));
-          ids.add(a.id);
+      const byId = new Map(articles.map((a) => [a.id, a]));
+      (seed.articles || []).forEach((s) => {
+        const clean = S.normalizeArticle(s);
+        const old = byId.get(clean.id);
+        if (!old) {
+          articles.push(clean);
+          byId.set(clean.id, clean);
+        } else if (needUpgrade) {
+          // 升级内置文章的原文与词汇备注；用户填写的内容保留
+          const userNote = String(old.note || '').replace(/【原文词汇注释（OCR）】[\s\S]*$/, '').trim();
+          old.originalText = clean.originalText;
+          old.note = (userNote ? userNote + '\n' : '') + clean.note;
+          old.updatedAt = Date.now();
         }
       });
       S.saveArticles(articles);
       localStorage.setItem(FLAG, '1');
+      localStorage.setItem(VER_FLAG, String(seed.version || 1));
     } catch (e) {
       console.warn('[拾词] 写入默认文章失败', e);
     }
