@@ -18,6 +18,8 @@
   let filterValue = 'all';
   let wordTab = 'pending';
   let newRemainUsed = false;
+  // v3.3：学习分阶段。'new'=今日新词 → 'due'=今日到期复习 → 结束二选一：'extra'=继续复习（不限量）/ 'newRemain'=继续学新词（不限量）
+  let studyPhase = 'new';
   let page = 'home';
   const articleHooks = { editingId: null };
 
@@ -81,51 +83,77 @@
     if (page === 'plan') renderPlan();
   }
 
-  function startSession(mode) {
-    if (mode === 'newRemain') session = queue.newCardsRemain.slice();
-    else if (mode === 'due') session = queue.dueCards.slice();
-    else if (mode === 'new') session = queue.newCardsAllowed.slice();
-    else if (mode === 'all') {
-      const seen = new Set();
-      session = queue.recommended.concat(queue.extraCards).filter((c) => {
-        if (seen.has(c.id)) return false;
-        seen.add(c.id); return true;
-      });
-    } else session = queue.recommended.slice();
+  /** v3.3：按阶段取会话卡片。'extra' 的排序已在 review.js 里按「今日刚学优先，再未到复习日」处理 */
+  function cardsForPhase(phase) {
+    if (phase === 'new') return queue.newCardsAllowed.slice();
+    if (phase === 'due') return queue.dueCards.slice();
+    if (phase === 'extra') return queue.extraCards.slice();
+    if (phase === 'newRemain') return queue.newCardsRemain.slice();
+    return queue.recommended.slice();
+  }
+
+  /**
+   * v3.3：启动一个学习阶段。空阶段按流程跳过，不卡住用户：
+   *   new 空 → 直接进 due；due 空 → 直接到「二选一」完成页；extra/newRemain 空 → 完成页。
+   */
+  function startPhase(phase) {
+    studyPhase = phase;
+    session = cardsForPhase(phase);
     sessionIndex = 0;
+    if (!session.length) {
+      if (phase === 'new') { startPhase('due'); return; }
+      showSessionDone();
+      return;
+    }
     showNextCard();
+  }
+
+  /** 兼容旧入口：mode 仍可用，但统一改走阶段机 */
+  function startSession(mode) {
+    if (mode === 'newRemain' || mode === 'extra' || mode === 'due' || mode === 'new') startPhase(mode);
+    else startPhase('new');
+  }
+
+  /** v3.3：今日新词 + 到期复习都学完后的「二选一」完成页 */
+  function showSessionDone() {
+    currentId = null;
+    const doneCount = session.length;
+    const canReview = queue.extraCards.length > 0;
+    const canNew = queue.newCardsRemain.length > 0;
+    U.showReviewEmpty({
+      emoji: '👍', title: '今日新词与复习已完成',
+      desc: canReview || canNew
+        ? '今天该学的都学完了。想继续复习未到期的词，或继续学新词，都可以——继续后不再设上限。'
+        : '今天的新词和到期复习都完成了，可以回首页看看进度，或去词库添加新词。',
+      doneCount: doneCount,
+      showContinue: canReview, continueText: '继续复习（' + queue.extraCards.length + ' 张）',
+      showContinueNew: canNew, continueNewText: '继续学新词（' + queue.newCardsRemain.length + ' 个）'
+    });
   }
 
   function showNextCard() {
     if (sessionIndex >= session.length) {
       currentId = null;
       const doneCount = session.length;
-      if (queue.hasMoreNew && !newRemainUsed && queue.limit > 0) {
-        U.showReviewEmpty({
-          emoji: '👍', title: '今日新词已达上限',
-          desc: '已学 ' + queue.limit + ' 个新词，还有 ' + queue.newCardsRemain.length + ' 个。可以见好就收，也可以继续。',
-          doneCount: doneCount, showContinue: true, continueText: '继续学习剩余 ' + queue.newCardsRemain.length + ' 个新词'
-        });
-      } else if (cards.some((c) => !R.isMastered(c) && !R.isDue(c))) {
-        U.showReviewEmpty({
-          emoji: '👏', title: '本轮复习完成',
-          desc: '到期的卡片都学完了，还有未到期的可以提前复习。',
-          doneCount: doneCount, showContinue: true, continueText: '继续学习（提前复习未到期）'
-        });
-      } else {
-        U.showReviewEmpty({
-          emoji: '🎉', title: '今天全部完成啦',
-          desc: '到期和新增的词都学完了。可以回首页看看进度，或去词库添加新词。',
-          doneCount: doneCount, showContinue: false
-        });
+      // v3.3 阶段流转：新词学完 → 通知并自动进入到期复习；复习学完 → 二选一
+      if (studyPhase === 'new') {
+        U.toast('今日新词已学完，开始复习今日该复习的单词');
+        startPhase('due');
+        return;
       }
+      showSessionDone();
       return;
     }
     const card = getCard(session[sessionIndex].id);
     if (!card || R.isMastered(card)) { sessionIndex++; showNextCard(); return; }
     currentId = card.id;
-    const info = '第 ' + (sessionIndex + 1) + '/' + session.length + ' 张 · 到期 ' + queue.dueCards.length + ' · 新词 ' + queue.newCardsAllowed.length;
-    U.setCard(card, info, R.isNew(card));
+    U.setCard(card, phaseInfo(), R.isNew(card));
+  }
+
+  /** v3.3：统一的阶段进度文案，进入/恢复卡片共用 */
+  function phaseInfo() {
+    const phaseName = studyPhase === 'new' ? '新词' : studyPhase === 'due' ? '复习' : studyPhase === 'extra' ? '继续复习' : '继续新词';
+    return '第 ' + (sessionIndex + 1) + '/' + session.length + ' 张 · ' + phaseName + ' · 到期 ' + queue.dueCards.length + ' · 新词 ' + queue.newCardsAllowed.length;
   }
 
   // 在原词面选难度：应用评分、翻到含义面由 UI 完成；sessionIndex 先推进，点「下一张」时显示下一卡
@@ -175,17 +203,10 @@
   /** v2.8：今日新词列表页顶部的「开始学习」——按当前额度学习这批新词 */
   function startPlanNew() {
     queue = R.buildQueue(cards, settings);
-    const list = queue.newCardsAllowed.slice();
     newRemainUsed = false;
-    session = list.slice();
-    sessionIndex = 0;
     onNav('study', { keepSession: true });
-    if (list.length) showNextCard();
-    else U.showReviewEmpty({
-      emoji: '👍', title: '今天的新词都学完了',
-      desc: '今天的新词都已学过，去词库添加新词或点「开始学习」复习到期的词。',
-      doneCount: 0, showContinue: false
-    });
+    // v3.3：从「今日新词」阶段开始，学完自动进入复习
+    startPhase('new');
   }
 
   function onNav(target, opts) {
@@ -195,18 +216,17 @@
       // 两个入口（首页「开始学习」/ 底部「学习」）统一走这里，保证每次进入都是干净、可继续的状态
       queue = R.buildQueue(cards, settings);
       if (session.length === 0 || sessionIndex >= session.length) {
-        // 没有会话或会话已结束 → 从头开始新一轮
+        // 没有会话或会话已结束 → 从「今日新词」阶段开始新一轮
         newRemainUsed = false;
-        startSession('recommended');
+        startPhase('new');
       } else {
         // 会话进行中 → 以正面重新呈现当前卡片（不再沿用上次离开时的背面/残留状态）
         const card = getCard(session[sessionIndex].id);
         if (card && !R.isMastered(card)) {
           currentId = card.id;
-          const info = '第 ' + (sessionIndex + 1) + '/' + session.length + ' 张 · 到期 ' + queue.dueCards.length + ' · 新词 ' + queue.newCardsAllowed.length;
-          U.setCard(card, info, R.isNew(card));
+          U.setCard(card, phaseInfo(), R.isNew(card));
         } else {
-          startSession('recommended');
+          startPhase('new');
         }
       }
     }
@@ -362,14 +382,17 @@
     U.openEditor({ front: values.front, back: '', extra: '', context: values.context || '' });
   }
 
+  /** v3.3：二选一 —— 「继续复习」进入 extra（今日刚学优先，全部未到期），不限量 */
   function onContinue() {
-    if (queue.hasMoreNew && !newRemainUsed && queue.limit > 0) {
-      newRemainUsed = true;
-      startSession('newRemain');
-    } else {
-      queue = R.buildQueue(cards, settings);
-      startSession('all');
-    }
+    queue = R.buildQueue(cards, settings);
+    startPhase('extra');
+  }
+
+  /** v3.3：二选一 —— 「继续学新词」进入 newRemain（剩余全部新词），不限量 */
+  function onContinueNewWords() {
+    newRemainUsed = true;
+    queue = R.buildQueue(cards, settings);
+    startPhase('newRemain');
   }
 
   function onSubmit(values) {
@@ -602,7 +625,7 @@
       onSubmit, onDelete, onBatchDelete, onBatchMastered,
       onEdit: (id) => { editingId = id; U.openEditor(getCard(id)); },
       onFlip: () => U.flipCard(settings.autoSpeak, settings.voiceURI),
-      onFeedback, onNext, onContinue, onNav, onStat, startPlanNew,
+      onFeedback, onNext, onContinue, onContinueNewWords, onNav, onStat, startPlanNew,
       onSearch: (q) => { searchText = q; U.renderWords(filteredWords()); U.clearSelection(); },
       onFilter: (v) => { filterValue = v; U.renderWords(filteredWords()); U.clearSelection(); },
       onTab: (t) => {

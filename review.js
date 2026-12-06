@@ -155,7 +155,13 @@ window.ShiciReview = (function () {
     });
     // v2.8：最近加入的新词排在最前面
     freshNew.sort((a, b) => b.createdAt - a.createdAt);
-    extraCards.sort((a, b) => a.nextReview - b.nextReview);
+    // v3.3：未到期卡排序 —— 先复习今天刚学的新词，再是其它未到复习日的卡
+    extraCards.sort((a, b) => {
+      const at = a.firstStudiedAt >= today ? 1 : 0;
+      const bt = b.firstStudiedAt >= today ? 1 : 0;
+      if (at !== bt) return bt - at;
+      return a.nextReview - b.nextReview;
+    });
 
     // 软上限：先按剩余额度放行，超额的新词留在 hasMore 里由用户决定是否继续
     const remaining = Math.max(0, limit - todayNewCount);

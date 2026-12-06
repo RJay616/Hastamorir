@@ -304,9 +304,14 @@ window.ShiciUI = (function () {
       $('sessionSummary').hidden = false;
       $('sessionDoneCount').textContent = opts.doneCount;
     } else $('sessionSummary').hidden = true;
-    // 继续学习按钮
+    // v3.3：两个继续按钮 —— 继续复习 / 继续学新词（二选一，均不限量）
     $('btnContinueStudy').hidden = !opts.showContinue;
     if (opts.continueText) $('btnContinueStudy').textContent = opts.continueText;
+    const btnNew = $('btnContinueNewWords');
+    if (btnNew) {
+      btnNew.hidden = !opts.showContinueNew;
+      if (opts.continueNewText) btnNew.textContent = opts.continueNewText;
+    }
   }
 
   function openEditor(card) {
@@ -447,7 +452,8 @@ window.ShiciUI = (function () {
 
     $('heroStartBtn').addEventListener('click', () => H.onNav && H.onNav('study'));
     $('quickAdd').addEventListener('click', () => { clearSelection(); openEditor(null); });
-    $('quickReview').addEventListener('click', () => H.onNav && H.onNav('study'));
+    // v3.3：主页快捷入口「开始复习」改为「智能识别」
+    $('quickSmart').addEventListener('click', () => { if (window.ShiciSmartImport) window.ShiciSmartImport.open(); });
     // v2.8：计划列表页
     const planBack = $('planBackBtn');
     if (planBack) planBack.addEventListener('click', () => H.onNav && H.onNav('home'));
@@ -524,6 +530,8 @@ window.ShiciUI = (function () {
       });
     });
     $('btnContinueStudy').addEventListener('click', () => H.onContinue && H.onContinue());
+    const btnContinueNewWords = $('btnContinueNewWords');
+    if (btnContinueNewWords) btnContinueNewWords.addEventListener('click', () => H.onContinueNewWords && H.onContinueNewWords());
     $('btnBackHome').addEventListener('click', () => H.onNav && H.onNav('home'));
 
     $('settingLimit').addEventListener('change', (e) => H.onSettingChange && H.onSettingChange('dailyLimit', Math.max(0, parseInt(e.target.value, 10) || 0)));
