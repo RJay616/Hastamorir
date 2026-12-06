@@ -1,5 +1,5 @@
 /* 拾词 Service Worker —— 离线可用 + 静态资源缓存 */
-const CACHE_NAME = 'shici-v3.1.0';
+const CACHE_NAME = 'shici-v3.1.1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -55,17 +55,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 静态资源：缓存优先，后台更新
+  // 静态资源：网络优先，离线时回退缓存（保证代码改完刷新即生效，不再被旧缓存挡住）
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request).then((response) => {
-        if (response && response.status === 200) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      }).catch(() => cached);
-      return cached || network;
-    })
+    fetch(request).then((response) => {
+      if (response && response.status === 200) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+      }
+      return response;
+    }).catch(() => caches.match(request))
   );
 });
