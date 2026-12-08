@@ -1,576 +1,744 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#2e7cb2">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="拾词">
-  <meta name="description" content="拾词 · 听到就记，忘了再练。生词收集与间隔复习工具。">
-  <link rel="manifest" href="manifest.json">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142b45">
+  <meta name="description" content="FitLog 私人运动记录与训练指导工具">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css">
-  <title>拾词 · 听到就记，忘了再练</title>
+  <link rel="stylesheet" href="styles.css">
+  <title>FitLog · 我的私人运动教练</title>
 </head>
 <body>
-<div class="app">
   <header class="topbar">
-    <div class="brand"><div class="brand-mark">拾</div><div><strong>拾词</strong><small>听到就记，忘了再练</small></div></div>
+    <div class="brand"><div class="brand-mark">F</div><div><strong>FitLog</strong><small>我的私人运动教练</small></div></div>
     <div class="topbar-actions">
       <button id="helpBtn" class="help-btn" type="button" title="使用说明" aria-label="使用说明">?</button>
-      <span class="version-badge">v3.4</span>
+      <span class="version-badge" id="appVersion">v1.67</span>
+      <button id="installBtn" class="install-btn hidden" type="button">安装</button>
     </div>
   </header>
+  <div id="pullIndicator" class="pull-indicator">下拉刷新当前页面...</div>
 
   <main id="appMain">
-    <!-- ============ 首页 ============ -->
     <section id="page-home" class="page active">
       <div class="hero-card">
         <div class="eyebrow">TODAY · 今天</div>
-        <h1 id="heroTitle">让每个生词都记住。</h1>
-        <p id="heroDesc">先回想，再选熟练度，然后核对含义。</p>
-        <button class="primary-btn" id="heroStartBtn">开始学习 <span>→</span></button>
+        <h1>让运动成为习惯。</h1>
+        <p>记录每一组训练，慢慢积累自己的进步。</p>
+        <button class="primary-btn" id="homeStartBtn">开始训练 <span>→</span></button>
       </div>
-
-      <div class="stats-grid" id="statsGrid">
-        <button type="button" class="stat-card stat-link" data-stat="due" id="statCardDue"><span>待复习</span><strong id="statDue">0</strong><small>张</small></button>
-        <button type="button" class="stat-card stat-link" data-stat="new" id="statCardNew"><span>今日新词</span><strong id="statNewToday">0</strong><small>个</small></button>
-        <button type="button" class="stat-card stat-link" data-stat="mastered" id="statCardMastered"><span>已记住</span><strong id="statMastered">0</strong><small>个</small></button>
+      <div class="stats-grid">
+        <article class="stat-card"><span>本周训练</span><strong id="weekSessions">0</strong><small>次</small></article>
+        <article class="stat-card"><span>本周运动</span><strong id="weekMinutes">0</strong><small>分钟</small></article>
+        <article class="stat-card"><span>累计训练</span><strong id="totalSessions">0</strong><small>次</small></article>
       </div>
-
+      <article class="body-card" id="bodyCard">
+        <div class="body-card-top">
+          <div class="body-metrics">
+            <div class="body-metric"><small>身高</small><b id="bodyHeightVal">—</b><span>cm</span></div>
+            <div class="body-metric"><small>体重</small><b id="bodyWeightVal">—</b><span>kg</span></div>
+          </div>
+          <button type="button" class="small-btn" id="bodyEditBtn">更新</button>
+        </div>
+        <div class="body-chart-wrap" id="bodyChartWrap" title="点击查看详细日期与体重">
+          <div class="body-chart-title"><span>近一个月体重曲线</span><span>查看详情 ›</span></div>
+          <div id="homeWeightChart"></div>
+        </div>
+      </article>
       <div class="section-heading"><h2>快捷入口</h2></div>
       <div class="quick-grid">
-        <button class="quick-card" id="quickAdd" type="button"><span class="quick-icon">＋</span><b>添加新词</b><small>随手记下词句</small></button>
-        <button class="quick-card" id="quickSmart" type="button"><span class="quick-icon">✨</span><b>智能识别</b><small>粘贴词句自动拆分</small></button>
-        <button class="quick-card" data-go="words" type="button"><span class="quick-icon">▤</span><b>词库管理</b><small>待学与已记住</small></button>
-        <button class="quick-card" data-go="me" type="button"><span class="quick-icon">⇩</span><b>备份数据</b><small>导出与恢复</small></button>
+        <button class="quick-card" data-go="weekly"><span class="quick-icon">▦</span><b>本周课表</b><small>安排一周训练</small></button>
+        <button class="quick-card" id="quickCheckinBtn"><span class="quick-icon">✓</span><b>运动打卡</b><small>跑步或其他</small></button>
+        <button class="quick-card" id="quickMoodBtn"><span class="quick-icon">☺</span><b>心情记录</b><small>心情与训练状态</small></button>
+        <button class="quick-card" id="quickExportShareBtn"><span class="quick-icon">✦</span><b>导出数据并分享</b><small>下载、复制并分享</small></button>
       </div>
-
-      <div class="section-heading"><h2>最近添加</h2><button class="text-btn" data-go="words" type="button">查看全部</button></div>
-      <div id="recentList" class="list-card"></div>
+      <div class="section-heading"><h2>最近训练</h2><button class="text-btn" data-go="history">全部记录</button></div>
+      <div id="recentSessions" class="list-card empty-state">还没有训练记录，完成第一次训练后会显示在这里。</div>
     </section>
 
-    <!-- ============ 计划列表（待复习 / 今日新词，v2.8） ============ -->
-    <section id="page-plan" class="page">
+    <section id="page-exercises" class="page">
       <div class="page-heading">
-        <div><div class="eyebrow">PLAN</div><h1 id="planTitle">今日计划</h1><p id="planSub"></p></div>
-        <button class="btn btn-outline btn-sm" id="planBackBtn" type="button">‹ 返回首页</button>
+        <div>
+          <div class="eyebrow">EXERCISES</div>
+          <h1>动作库</h1>
+          <p>管理动作、教学视频、呼吸节拍与历史趋势。</p>
+        </div>
+        <button id="addExerciseBtn" class="primary-small">＋ 添加</button>
       </div>
-      <div id="planStartWrap" hidden>
-        <button class="primary-btn plan-start-btn" id="planStartBtn" type="button">开始学习 <span>→</span></button>
+      <div class="filter-row">
+        <div class="search-with-clear">
+          <input id="exerciseSearch" class="search-input" placeholder="搜索动作名称、分类或要领">
+          <button type="button" id="clearExerciseSearchBtn" class="search-clear-btn" title="清除搜索内容">×</button>
+        </div>
+        <select id="muscleFilter">
+          <option value="全部">全部分类</option>
+        </select>
+      </div>
+      <div id="exerciseList" class="stack-list"></div>
+    </section>
+
+    <section id="page-plans" class="page">
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">WORKOUT PLANS</div>
+          <h1>训练课程</h1>
+          <p>把常用或自定义动作组合成专属课程。</p>
+        </div>
+        <button id="addPlanBtn" class="primary-small">＋ 新建</button>
+      </div>
+      <div class="filter-row">
+        <div class="search-with-clear">
+          <input id="planSearch" class="search-input" placeholder="搜索课程名称">
+          <button type="button" id="clearPlanSearchBtn" class="search-clear-btn" title="清除搜索内容">×</button>
+        </div>
       </div>
       <div id="planList" class="stack-list"></div>
     </section>
 
-    <!-- ============ 学习 ============ -->
-    <section id="page-study" class="page">
+    <section id="page-weekly" class="page">
       <div class="page-heading">
-        <div><div class="eyebrow">STUDY</div><h1>学习 / 复习</h1><p id="studySub">看着词句回想，选一个熟练度。</p></div>
-        <button id="studyLimitBtn" class="primary-small" type="button">每日上限</button>
+        <div>
+          <div class="eyebrow">WEEKLY SCHEDULE</div>
+          <h1>课表</h1>
+        </div>
+        <div class="weekly-nav">
+          <button type="button" class="small-btn" id="weeklyPrevBtn" title="上一周">‹</button>
+          <select id="weeklyWeekSelect" aria-label="选择周"></select>
+          <button type="button" class="small-btn" id="weeklyNextBtn" title="下一周">›</button>
+          <button type="button" class="small-btn" id="weeklyTodayBtn">本周</button>
+        </div>
       </div>
-
-      <div class="review-stage" id="reviewStage">
-        <div class="review-card" id="reviewCard">
-          <!-- 正面：词句 + 三档反馈按钮（选完自动翻面） -->
-          <div class="card-face card-front" id="cardFront">
-            <span class="level-badge" id="reviewLevel">新词</span>
-            <button class="speak-btn" id="btnSpeakReview" type="button" aria-label="朗读">🔊</button>
-            <p class="card-main" id="reviewFront"></p>
-            <p class="card-hint">先自己回想，再点下面的熟练度</p>
-            <div class="front-feedback" id="frontFeedback">
-              <button class="feedback-btn again" data-grade="again" type="button"><span class="fb-icon">↻</span><span class="fb-label">忘记</span><span class="fb-time" id="timeAgain">10 分钟后</span></button>
-              <button class="feedback-btn good" data-grade="good" type="button"><span class="fb-icon">✓</span><span class="fb-label">一般</span><span class="fb-time" id="timeGood">1 天后</span></button>
-              <button class="feedback-btn easy" data-grade="easy" id="btnEasy" type="button"><span class="fb-icon">★</span><span class="fb-label">简单</span><span class="fb-time" id="timeEasy">3 天后</span></button>
-            </div>
-          </div>
-          <!-- 背面：含义 + 词形补充 + 语境，分块显示，全部字段都不遗漏 -->
-          <div class="card-face review-back-face" id="cardBack" hidden>
-            <p class="card-front-echo" id="reviewFrontEcho"></p>
-            <div class="answer-block">
-              <p class="card-label">含义 / 解释</p>
-              <p class="card-meaning" id="reviewBack"></p>
-            </div>
-            <div class="answer-block" id="reviewExtraBlock" hidden>
-              <p class="card-label">🔤 动词原型 / 词形补充</p>
-              <p class="card-detail" id="reviewExtra"></p>
-            </div>
-            <div class="answer-block" id="reviewContextBlock" hidden>
-              <p class="card-label">📎 语境 / 情景</p>
-              <p class="card-detail" id="reviewContext"></p>
-            </div>
-          </div>
-        </div>
-        <!-- 固定操作栏：翻到含义面后始终可见，不会再找不到「下一张」 -->
-        <div class="review-actions" id="reviewActions" hidden>
-          <button class="btn btn-outline" id="btnFlipBack" type="button">↩ 返回词句</button>
-          <button class="btn btn-primary btn-next" id="btnNextCard" type="button">下一张 →</button>
-        </div>
-        <p class="newbie-tip" id="newbieTip" hidden>新词首次学习仅提供「忘记 / 一般」两档</p>
+      <div class="weekly-toolbar">
+        <button type="button" class="small-btn" id="downloadWeeklyTemplateBtn">下载模板并分享</button>
+        <button type="button" class="small-btn" id="importWeeklyBtn">导入课表</button>
+        <button type="button" class="small-btn" id="exportWeeklyBtn">导出并分享</button>
+        <button type="button" class="small-btn" id="weeklyHistoryBtn">历史课表</button>
+        <button type="button" class="primary-small" id="editWeeklyBtn">✎ 编辑</button>
       </div>
-
-      <div class="empty-state" id="reviewEmpty" hidden>
-        <div class="empty-emoji" id="reviewEmptyEmoji">🎉</div>
-        <h3 id="reviewEmptyTitle">今天的复习完成啦</h3>
-        <p id="reviewEmptyDesc">暂时没有到期卡片，去添加几个新词吧。</p>
-        <div class="session-summary" id="sessionSummary" hidden>本轮已学 <b id="sessionDoneCount">0</b> 张 · 集腋成裘，明天见 👋</div>
-        <div class="empty-actions">
-          <button class="primary-btn" id="btnContinueStudy" type="button">继续学习（不受推荐限制）</button>
-          <button class="primary-btn" id="btnContinueNewWords" type="button" hidden>继续学习新词</button>
-          <button class="btn btn-outline" id="btnTodayLearned" type="button" hidden>今日已学单词</button>
-          <button class="btn btn-outline" id="btnBackHome" type="button">返回首页</button>
-          <button class="btn btn-ghost" id="btnAddFromEmpty" type="button">去词库添加新词</button>
+      <div class="info-card">
+        <b>使用说明</b>
+        <p>每格可写文字，也可关联一门或多门课程（点格子里的「＋ 添加」）；点课程名可看动作详情。每门课程名前各自打勾：✓ 表示当天已完成该课程（同一天做过就算完成），✕ 表示当天已过 23:59 仍未完成；一个时段有几门课就打几个勾。训练后自动反写进课表的课程属于临时记录，勾选「用上周课表」时只会沿用固定安排，不会把临时反写的课程带进来。可下载 CSV 模板在电脑/手机上编辑后导入；导出的 CSV 含课程动作详情与完成状态，改完还能再导入。「横屏查看」在安卓会全屏并自动转横屏；苹果手机无法由网页强制旋转，点后会立即切换为横屏紧凑布局，请把手机横过来查看。再点一次或按 Esc 退出。</p>
+      </div>
+      <div id="weeklyFullscreenArea">
+        <div class="weekly-label-bar">
+          <div id="weeklyWeekLabel" class="weekly-week-label"></div>
+          <label class="weekly-copy-last" title="把上一周的课表安排复制到当前查看周">
+            <input type="checkbox" id="weeklyUseLastWeek"> 用上周课表
+          </label>
+          <button type="button" class="small-btn" id="weeklyLandscapeBtn">横屏查看</button>
         </div>
+        <div id="weeklyTableWrap" class="weekly-table-wrap"></div>
+      </div>
+      <div class="dialog-actions" style="margin-top:12px">
+        <button type="button" class="small-btn danger-text" id="clearWeeklyBtn">清空当前周课表</button>
       </div>
     </section>
 
-    <!-- ============ 词库 ============ -->
-    <section id="page-words" class="page">
+    <section id="page-history" class="page">
       <div class="page-heading">
-        <div><div class="eyebrow">WORDS</div><h1>词库</h1><p>管理所有收集的单词与句子</p></div>
-        <div class="heading-actions">
-          <button id="btnOpenSmartFromWords" class="btn btn-outline btn-sm" type="button">✨ 智能识别</button>
-          <button id="addWordBtn" class="primary-small" type="button">＋ 添加</button>
+        <div>
+          <div class="eyebrow">HISTORY</div>
+          <h1>训练历史</h1>
+          <p>每一次完成，都是进步的证据。</p>
         </div>
       </div>
-      <div class="tabs" id="wordTabs">
-        <button class="tab active" data-tab="pending" type="button">待学习 <span id="tabPendingCount">0</span></button>
-        <button class="tab" data-tab="mastered" type="button">已记住 <span id="tabMasteredCount">0</span></button>
-        <button class="tab" data-tab="lexicon" type="button">释义池 <span id="tabLexiconCount">0</span></button>
+      <div class="stats-grid compact-stats">
+        <article class="stat-card"><span>累计训练</span><strong id="historyTotal">0</strong><small>次</small></article>
+        <article class="stat-card"><span>累计时长</span><strong id="historyMinutes">0</strong><small>分钟</small></article>
       </div>
-      <p class="lexicon-intro" id="lexiconIntro" hidden>这里只存「查得到意思」的词句，<b>不参加复习、不计入统计</b>。在文章里点词即可看到释义；想背的词可在这里单独加入词库。</p>
-      <div class="filter-row">
-        <input id="searchWords" class="search-input" placeholder="搜索单词、释义、补充或语境" type="search">
-        <select id="filterWords" class="filter-select" aria-label="筛选">
-          <option value="all">全部</option>
-          <option value="due">已到期</option>
-          <option value="new">新词</option>
-          <option value="learning">学习中</option>
-        </select>
-      </div>
-      <div class="batch-bar" id="batchBar" hidden>
-        <span id="batchCount">已选 0 项</span>
-        <button id="btnBatchMastered" class="btn btn-sm" type="button">标记已记住</button>
-        <button id="btnBatchDelete" class="btn btn-sm btn-danger" type="button">删除</button>
-        <button id="btnBatchCancel" class="btn btn-sm btn-ghost" type="button">取消</button>
-      </div>
-      <div id="wordList" class="stack-list"></div>
-    </section>
-
-    <!-- ============ 文章 ============ -->
-    <section id="page-articles" class="page">
-      <div class="page-heading">
-        <div><div class="eyebrow">READING</div><h1>文章精读</h1><p>粘贴美文，逐句对照，点词注释一键入词库</p></div>
-        <div class="article-create-actions">
-          <button id="addArticleBtn" class="primary-small" type="button">＋ 新建文章</button>
-          <button id="addFolderBtn" class="btn btn-outline btn-sm" type="button">📁 新建文件夹</button>
-          <button id="articleBack" class="btn btn-outline btn-sm" type="button" hidden>‹ 返回文章列表</button>
-        </div>
-      </div>
-      <div id="articleListView">
-        <div class="article-toolbar">
-          <input id="articleSearch" class="search-input" type="search" placeholder="搜索文章标题…" autocomplete="off">
-          <span id="articleCount" class="article-count"></span>
-        </div>
-        <div id="articleFolderFilter" class="folder-filter"></div>
-        <div id="articleList" class="stack-list"></div>
-      </div>
-      <div id="articleDetail" hidden>
-        <div class="article-title-row">
-          <h2 id="articleTitle">文章</h2>
-          <div class="article-title-actions">
-            <button class="mini-chip article-learned-chip" id="articleLearnedBtn" type="button">🔖 已学习</button>
-            <button class="mini-chip" id="articleAiDecode" type="button">✨ AI 解读</button>
-          </div>
-        </div>
-        <div class="word-bank" id="articleWordBank" hidden>
-          <div class="word-bank-head">本文注释的词 <button class="link-btn" id="articleWordBankClose" type="button">收起</button></div>
-          <div id="articleWordBankList"></div>
-        </div>
-        <div class="reading-guide" id="articleReadingGuide">点任意单词 → 直接看词库/释义池里的含义，也可注释、加入词库；长按或拖选可取短语整句。动词变位请把原形和各变位写进词条的「词形补充」。</div>
-        <div class="article-section-row">
-          <div class="article-section-label">原文</div>
-          <div class="article-section-actions">
-            <button class="mini-chip" id="articleShowWords" type="button">📖 本文单词 <span id="articleWordCount">0</span></button>
-            <button class="mini-chip" id="articleEdit" type="button">编辑</button>
-          </div>
-        </div>
-        <div id="articleOriginal" class="article-original-text"></div>
-        <div class="article-section-label">译文</div>
-        <div class="article-translation-block" id="articleTranslationBox" hidden>
-          <div class="article-translation-text" id="articleTranslation"></div>
-          <button class="link-btn" id="articleTranslationEdit" type="button">编辑译文</button>
-        </div>
-        <div class="article-grammar-box" id="articleGrammarBox" hidden>
-          <div class="article-note-label"><span>📐 语法讲解</span><button class="link-btn" id="articleGrammarCopy" type="button">复制</button></div>
-          <div class="article-grammar-text" id="articleGrammar"></div>
-        </div>
-        <div class="article-note-box" id="articleNoteBox" hidden>
-          <div class="article-note-label"><span>📝 全文备注</span></div>
-          <p id="articleNote"></p>
-        </div>
+      <div id="historyList" class="stack-list"></div>
+      <!-- 问题195：默认只显示 10 条，点按钮每次再加载 10 条 -->
+      <div id="historyMoreWrap" class="history-more-wrap hidden">
+        <button type="button" class="small-btn" id="historyLoadMoreBtn">加载更多（还有 <span id="historyRemainCount">0</span> 条）</button>
       </div>
     </section>
 
-    <!-- ============ 随机测试 ============ -->
-    <section id="page-test" class="page">
+    <section id="page-data" class="page">
       <div class="page-heading">
-        <div><div class="eyebrow">TEST</div><h1>随机测试</h1><p>从学过的词里随机抽题，中外互译考自己</p></div>
-      </div>
-      <div class="settings-card">
-        <label class="setting-row setting-column">
-          <div><strong>题目数量</strong><small>输入 20 就随机出 20 题；不足时按实际数量</small></div>
-          <input type="number" id="testCount" class="setting-input" min="1" max="500" value="20">
-        </label>
-        <div class="setting-row setting-column">
-          <div><strong>出题范围</strong><small>可多选；默认只考「已学过」的卡片</small></div>
-          <div class="test-scopes">
-            <label class="test-scope"><input type="checkbox" id="scopeLearned" checked><span>已学过</span></label>
-            <label class="test-scope"><input type="checkbox" id="scopeMastered"><span>已记住</span></label>
-            <label class="test-scope"><input type="checkbox" id="scopeKnown"><span>标记认识</span></label>
-          </div>
-        </div>
-        <div class="setting-row setting-column">
-          <div><strong>出题方向</strong><small>外译中 / 中译外 随机混合，最接近真实回忆</small></div>
-          <select id="testDirection" class="setting-select">
-            <option value="random">随机混合（推荐）</option>
-            <option value="toCn">只看外语，答中文</option>
-            <option value="toForeign">只看中文，答外语</option>
-          </select>
-        </div>
-        <div class="setting-row setting-column">
-          <div><strong>可选题数</strong><small id="testPoolInfo">计算中…</small></div>
-          <button class="btn btn-primary" id="btnStartTest" type="button">开始测试 →</button>
+        <div>
+          <div class="eyebrow">YOUR DATA</div>
+          <h1>数据与备份</h1>
+          <p>数据保存在当前手机浏览器中，请定期备份。</p>
         </div>
       </div>
-      <div class="test-stage" id="testStage" hidden>
-        <div class="test-progress"><span id="testProgress">第 1 / 20 题</span><span id="testScore">✓ 0 · ✕ 0</span></div>
-        <div class="test-card">
-          <div class="test-q-label" id="testQLabel">这个词是什么意思？</div>
-          <div class="test-question" id="testQuestion"></div>
-          <button class="btn btn-outline" id="btnShowAnswer" type="button">显示答案</button>
-          <div class="test-answer" id="testAnswer" hidden>
-            <div class="test-answer-label">答案</div>
-            <div class="test-answer-text" id="testAnswerText"></div>
-            <div class="test-answer-extra" id="testAnswerExtra" hidden></div>
-            <div class="test-answer-context" id="testAnswerContext" hidden></div>
-          </div>
-        </div>
-        <div class="test-actions" id="testGradeActions" hidden>
-          <button class="btn btn-outline" id="btnTestWrong" type="button">✕ 没答对</button>
-          <button class="btn btn-primary" id="btnTestRight" type="button">✓ 答对了</button>
-        </div>
-        <div class="test-actions" id="testNextAction" hidden>
-          <button class="btn btn-primary" id="btnTestNext" type="button">下一题 →</button>
-        </div>
-        <button class="link-btn test-quit" id="btnTestQuit" type="button">退出测试</button>
+      <div class="info-card">
+        <b>本地数据说明</b>
+        <p>FitLog 不会自动把训练数据上传到服务器。清理浏览器数据、卸载浏览器或更换手机可能导致记录丢失，请定期导出 JSON 备份（JSON 备份自动跳过大体积本地视频文件以保证导出流畅）。</p>
       </div>
-      <div class="test-result" id="testResult" hidden>
-        <div class="test-result-emoji" id="testResultEmoji">🎉</div>
-        <h3 id="testResultTitle">测试完成</h3>
-        <p id="testResultDesc">答对 0 题</p>
-        <div class="test-wrong-list" id="testWrongList" hidden></div>
-        <div class="test-actions">
-          <button class="btn btn-primary" id="btnTestAgain" type="button">再来一轮</button>
-          <button class="btn btn-outline" id="btnTestBack" type="button">返回设置</button>
-        </div>
+      <div class="action-list">
+        <button id="exportJsonBtn" class="action-row"><span>⇩</span><div><b>导出完整备份（JSON）</b><small>包含动作配置、课程和训练记录</small></div><strong>›</strong></button>
+        <button id="btnExportShare" class="action-row"><span>✦</span><div><b>导出训练数据并分享</b><small>选择范围，下载 CSV、复制并分享给任意 AI</small></div><strong>›</strong></button>
+        <label class="action-row file-label"><span>⇧</span><div><b>从备份恢复（JSON）</b><small>恢复前会覆盖当前数据</small></div><strong>›</strong><input id="importJsonInput" type="file" accept="application/json,.json"></label>
       </div>
-    </section>
-
-    <!-- ============ 我的 ============ -->
-    <section id="page-me" class="page">
-      <div class="page-heading">
-        <div><div class="eyebrow">SETTINGS</div><h1>我的</h1><p>学习设置与数据管理</p></div>
+      <div class="info-card">
+        <b>语音音色设置</b>
+        <p>默认自动优选男声并压低音调。若不合适，可在这里手动挑一个更自然的系统声音并试听；设置会保存在本机。</p>
+        <div class="voice-settings">
+          <label>播报模式
+            <select id="voiceMode">
+              <option value="full">完整播报（报数 + 提示语）</option>
+              <option value="count">仅报数（跳过长句提示）</option>
+              <option value="beep">仅滴滴提示音（不说话）</option>
+            </select>
+          </label>
+          <label>语音音色
+            <select id="voiceSelect"><option value="">自动优选男声</option></select>
+          </label>
+          <label>音调 <span id="voicePitchVal" class="voice-val">0.9</span>
+            <input id="voicePitch" type="range" min="0" max="2" step="0.1" value="0.9">
+          </label>
+          <label>语速 <span id="voiceRateVal" class="voice-val">1.0</span>
+            <input id="voiceRate" type="range" min="0.6" max="1.6" step="0.1" value="1.0">
+          </label>
+        </div>
+        <p>节拍报数只数数字（1、2、3…），保持类动作每秒滴一声，不再播报“吸气 / 呼气”等描述。</p>
+        <div class="cache-actions"><button id="btnTestBeep" class="small-btn">测试滴滴音</button><button id="btnTestVoice" class="small-btn">试听当前音色</button><button id="btnOpenVolume" class="small-btn">音量设置</button></div>
       </div>
-      <div class="settings-card">
-        <label class="setting-row">
-          <div><strong>每日新词上限</strong><small>0 = 学习库里所有新词</small></div>
-          <input type="number" id="settingLimit" min="0" max="9999" value="0" class="setting-input">
-        </label>
-        <label class="setting-row">
-          <div><strong>自动发音</strong><small>翻面时自动朗读</small></div>
-          <input type="checkbox" id="settingAutoSpeak" class="switch">
-        </label>
-        <div class="setting-row setting-column">
-          <div><strong>发音语言</strong><small>朗读时按此语言发音，西语请选「西班牙语」</small></div>
-          <select id="settingLang" class="setting-select">
-            <option value="zh-CN">中文（普通话）</option>
-            <option value="en-US">英语（美国）</option>
-            <option value="en-GB">英语（英国）</option>
-            <option value="es-ES">西班牙语（西班牙）</option>
-            <option value="es-MX">西班牙语（拉美）</option>
-            <option value="fr-FR">法语</option>
-            <option value="de-DE">德语</option>
-            <option value="ja-JP">日语</option>
-            <option value="ko-KR">韩语</option>
-          </select>
-        </div>
-        <div class="setting-row setting-column">
-          <div><strong>发音声音</strong><small>可选具体音色；不指定则按上面语言自动选</small></div>
-          <select id="settingVoice" class="setting-select"></select>
-          <p class="voice-hint" id="voiceHint">找不到西语声音？到 iPhone「设置 → 辅助功能 → 朗读内容 → 声音」下载西班牙语后回来刷新。</p>
-        </div>
-        <div class="setting-row setting-column">
-          <div><strong>试听发音</strong><small id="trySpeakLabel">按当前语言读一句例句</small></div>
-          <button class="btn btn-outline" id="btnTrySpeak" type="button">🔊 试听</button>
-        </div>
+      <div class="info-card">
+        <b>版本信息</b>
+        <p>FitLog <span id="appVersionData">v1.67</span> · PWA · IndexedDB 本地存储</p>
+        <p id="storageStatus">正在检查本地数据库……</p>
+        <!-- v1.61：手动检查更新；有新版本下拉或点此即可刷新加载 -->
+        <div class="cache-actions"><button id="btnCheckUpdate" class="small-btn">检查更新</button></div>
       </div>
-      <div class="section-heading"><h2>数据管理</h2></div>
-      <div class="settings-card">
-        <div class="setting-row setting-column">
-          <div><strong>智能识别粘贴</strong><small>像粘快递地址一样，把一堆「词 + 释义」自动拆开；默认进释义池，勾选才进词库</small></div>
-          <div class="backup-actions">
-            <button class="btn btn-outline" id="btnOpenSmart" type="button">✨ 打开智能识别</button>
-          </div>
-        </div>
-        <div class="setting-row setting-column">
-          <div><strong>批量导入词表</strong><small>从 Excel / CSV 文件导入，或粘贴表格文本；会直接加入词库参加复习</small></div>
-          <div class="backup-actions">
-            <button class="btn btn-outline" id="btnImportTable" type="button">📊 导入 Excel / CSV</button>
-          </div>
-        </div>
-        <div class="setting-row setting-column">
-          <div><strong>备份与恢复</strong><small id="backupNote">导出 JSON 文件，可在另一台手机恢复</small></div>
-          <div class="backup-actions">
-            <button class="btn btn-outline" id="btnExport" type="button">📤 导出备份</button>
-            <button class="btn btn-outline" id="btnImport" type="button">📥 恢复数据</button>
-            <input type="file" id="fileImport" accept="application/json,.json" hidden>
-          </div>
-        </div>
-        <div class="setting-row setting-column">
-          <div><strong>清空数据</strong><small>删除本机所有卡片，请先导出备份</small></div>
-          <button class="btn btn-danger btn-outline" id="btnClearAll" type="button">清空全部数据</button>
-        </div>
-      </div>
-      <p class="version-note">拾词 v3.4 · 数据仅保存在本机浏览器</p>
     </section>
   </main>
 
-  <!-- 底部导航 -->
   <nav class="bottom-nav" aria-label="主导航">
-    <button class="nav-item active" data-go="home" type="button">
-      <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>首页</span><span class="nav-badge" id="navBadge" hidden>0</span>
-    </button>
-    <button class="nav-item" data-go="words" type="button">
-      <svg viewBox="0 0 24 24"><path d="M4 5h6v6H4zm10 0h6v6h-6zM4 13h6v6H4zm10 0h6v6h-6z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>词库</span>
-    </button>
-    <button class="nav-item" data-go="articles" type="button">
-      <svg viewBox="0 0 24 24"><path d="M4 4h11l5 5v11H4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 12h8M8 16h6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>文章</span>
-    </button>
-    <button class="nav-item" data-go="test" type="button">
-      <svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 9h8M8 13h8M8 17h5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>测试</span>
-    </button>
-    <button class="nav-item" data-go="me" type="button">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 21c0-4.2 3.4-6.5 7.5-6.5s7.5 2.3 7.5 6.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>我的</span>
-    </button>
+    <button class="nav-item active" data-page="home"><span>⌂</span><small>首页</small></button>
+    <button class="nav-item" data-page="exercises"><span>▤</span><small>动作</small></button>
+    <button class="nav-item" data-page="plans"><span>▦</span><small>课程</small></button>
+    <button class="nav-item" data-page="history"><span>◷</span><small>记录</small></button>
+    <button class="nav-item" data-page="data"><span>⚙</span><small>我的</small></button>
   </nav>
 
-  <!-- 添加/编辑弹窗 -->
-  <div class="modal" id="modalEditor" hidden>
-    <div class="modal-mask" data-close></div>
-    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
-      <div class="modal-head"><h3 id="editorTitle">添加新词</h3><button class="icon-btn" data-close aria-label="关闭">✕</button></div>
-      <form id="editorForm" class="editor-form">
-        <label><span>单词 / 句子 <b>*</b></span><textarea id="fieldFront" rows="2" required placeholder="例如：serendipity / It's not rocket science."></textarea></label>
-        <label><span>含义 / 解释 <b>*</b></span><textarea id="fieldBack" rows="3" required placeholder="例如：意外发现美好事物的运气"></textarea></label>
-        <label><span>动词原型 / 词形补充 <em>（可选）</em></span><textarea id="fieldExtra" rows="2" placeholder="例如：原形 ser；过去式 fui；复数 tomatoes"></textarea></label>
-        <label><span>语境 / 出处 <em>（可选）</em></span><textarea id="fieldContext" rows="2" placeholder="在哪里听到的？原句是什么？"></textarea></label>
-        <div class="paste-hint" id="pasteHint" hidden><span>检测到「词 + 释义」格式，</span><button type="button" class="link-btn" id="btnApplyPaste">一键拆分填入</button></div>
-        <div class="form-actions"><button type="button" class="btn btn-outline" data-close>取消</button><button type="submit" class="btn btn-primary" id="btnSaveCard">保存</button></div>
-      </form>
+  <!-- 身高体重：更新 / 曲线详情 -->
+  <!-- 使用说明 -->
+  <dialog id="helpDialog" class="app-dialog help-dialog">
+    <div class="dialog-head help-head">
+      <button type="button" class="icon-btn" data-close="helpDialog">×</button>
     </div>
-  </div>
-
-  <!-- 每日上限弹窗 -->
-  <div class="modal" id="modalLimit" hidden>
-    <div class="modal-mask" data-close></div>
-    <div class="modal-panel confirm-panel" role="dialog" aria-modal="true" aria-labelledby="limitTitle">
-      <h3 id="limitTitle">每日新词上限</h3>
-      <p>设为 0 表示学习库里所有新词；达到上限时会提示是否继续，不会硬性拦截。</p>
-      <div class="limit-control"><button class="btn btn-outline" id="limitMinus" type="button">－</button><input type="number" id="limitInput" min="0" max="9999" value="0"><button class="btn btn-outline" id="limitPlus" type="button">＋</button></div>
-      <div class="form-actions"><button class="btn btn-outline" data-close>取消</button><button class="btn btn-primary" id="btnSaveLimit" type="button">保存</button></div>
-    </div>
-  </div>
-
-  <!-- 文章编辑弹窗 -->
-  <div class="modal" id="modalArticleEditor" hidden>
-    <div class="modal-mask" data-close></div>
-    <div class="modal-panel article-editor-panel modal-panel--fixed-actions" role="dialog" aria-modal="true" aria-labelledby="articleEditorTitle">
-      <div class="modal-scroll">
-        <div class="modal-head"><h3 id="articleEditorTitle">新建文章</h3><button class="icon-btn" data-close aria-label="关闭">✕</button></div>
-        <form id="articleForm" class="editor-form">
-          <label><span>文章标题 <b>*</b></span><input id="fieldArticleTitle" class="editor-input" type="text" placeholder="例如：Una tarde de primavera"></label>
-          <label><span>分类文件夹 <em>（可选，可在文章页先建好文件夹）</em></span><select id="fieldArticleFolder" class="article-folder-select"><option value="">未分类</option></select></label>
-          <label><span>原文 <b>*</b> <em>一行一句，或整段粘贴自动按句号分句</em></span><textarea id="fieldArticleText" rows="8" required placeholder="粘贴西语美文原文……"></textarea></label>
-          <label><span>译文 <em>（可选，整段粘贴即可；外文、中文都行，不需要和原文一句一对应）</em></span><textarea id="fieldArticleTranslation" rows="7" placeholder="把你的译文整段粘贴进来……"></textarea></label>
-          <label><span>语法讲解 <em>（可选，可在文章页单独显示和复制）</em></span><textarea id="fieldArticleGrammar" rows="5" placeholder="语法点、用法说明、每个语法造两个例句……"></textarea></label>
-          <label><span>全文备注 <em>（可选）</em></span><textarea id="fieldArticleNote" rows="3" placeholder="背景、生词提示、读后感想……"></textarea></label>
-        </form>
+    <div class="help-body">
+      <div class="help-declare">
+        <p class="help-sec-title">【声明】</p>
+        <p class="help-sec-text">FitLog 能帮助你更高效、更坚持地完成和记录运动，并可将你的运动计划或运动记录等数据导出用于查看分析。<br>本 APP 不需要注册、不收集任何个人信息，你的所有数据只保存在手机本地；只有当你主动导出或分享时，所选数据才会被分享出去。<br>请科学训练、量力而行，祝你<strong>健康</strong>、<strong>强壮</strong>！</p>
       </div>
-      <div class="form-actions"><button type="button" class="btn btn-outline" data-close>取消</button><button type="submit" class="btn btn-primary" id="btnSaveArticle" form="articleForm">保存文章</button></div>
+      <div class="help-section">
+        <p class="help-sec-title">【使用说明】</p>
+        <ol class="help-list">
+          <li>动作库内置常用动作与默认参数，可自行修改或添加；也可上传手机里的视频跟练，视频仅存本地、不上传。</li>
+          <li>用动作（含视频动作）编排课程，可设组数、次数、组间休息、节拍节奏与颜色、左右分步、纯视频跟练。</li>
+          <li>你可以自定义课表，可下载 CSV 模板编辑后导入，也可直接在手机上编辑。</li>
+          <li>跑步或自定义运动打卡可上传最多 3 张截图；上传后其他数据可不填，截图会随数据一起导出。</li>
+          <li>每条训练都可补记心情和状态，也能单独记录；均保存在本地，可按需导出。</li>
+          <li>「我的」里可按时间范围导出训练 CSV 分享给 AI；请定期导出 JSON 完整备份，换手机时用其恢复。备份不含视频。</li>
+        </ol>
+      </div>
     </div>
-  </div>
+  </dialog>
 
-  <!-- v2.6：文件夹新建 / 重命名弹窗 -->
-  <div class="modal" id="modalFolderInput" hidden>
-    <div class="modal-mask" data-close></div>
-    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="folderInputTitle">
-      <div class="modal-head"><h3 id="folderInputTitle">新建文件夹</h3><button class="icon-btn" data-close aria-label="关闭">✕</button></div>
-      <form id="folderInputForm" class="editor-form">
-        <label><span>文件夹名称 <b>*</b></span><input id="fieldFolderName" class="editor-input" type="text" maxlength="30" placeholder="例如：西语美文 / 日常口语"></label>
-        <div class="form-actions"><button type="button" class="btn btn-outline" data-close>取消</button><button type="submit" class="btn btn-primary">保存</button></div>
-      </form>
+  <dialog id="bodyStatsDialog" class="app-dialog">
+    <div class="dialog-head">
+      <h2>更新身高体重</h2>
+      <button type="button" class="icon-btn" data-close="bodyStatsDialog">×</button>
     </div>
-  </div>
-
-  <!-- v3.4：今日已学单词 —— 今日新词 + 今日复习，含含义与语法说明 -->
-  <div class="modal" id="modalTodayLearned" hidden>
-    <div class="modal-mask" data-close></div>
-    <div class="modal-panel modal-panel--fixed-actions" role="dialog" aria-modal="true" aria-labelledby="todayLearnedTitle">
-      <div class="modal-head"><h3 id="todayLearnedTitle">今日已学单词</h3><button class="icon-btn" data-close aria-label="关闭">✕</button></div>
-      <div class="modal-scroll" id="todayLearnedList"></div>
-      <div class="form-actions"><button type="button" class="btn btn-outline" data-close>关闭</button></div>
+    <p class="dialog-hint">每次更新都会记录时间和数值，体重自动生成曲线，身高只显示当前值。可只填其中一项。</p>
+    <div class="form-row-2">
+      <label>身高（cm）<input id="inputHeight" type="number" min="80" max="250" step="0.1" inputmode="decimal" placeholder="例如 172"></label>
+      <label>体重（kg）<input id="inputWeight" type="number" min="20" max="300" step="0.1" inputmode="decimal" placeholder="例如 68.5"></label>
     </div>
-  </div>
+    <div class="dialog-actions">
+      <button type="button" class="primary-btn" id="saveBodyBtn">更新并保存</button>
+      <button type="button" class="small-btn" id="openBodyDetailBtn">查看体重详情</button>
+    </div>
+  </dialog>
 
-  <!-- AI 解读结果回填弹窗（路线一：提示词复制到 WorkBuddy，结果粘回这里） -->
-  <div class="modal" id="modalAiDecode" hidden>
-    <div class="modal-mask" data-close></div>
-    <div class="modal-panel ai-panel modal-panel--fixed-actions" role="dialog" aria-modal="true" aria-labelledby="aiDecodeTitle">
-      <div class="modal-scroll">
-        <div class="modal-head"><h3 id="aiDecodeTitle">AI 解读 · 粘贴回填</h3><button class="icon-btn" data-close aria-label="关闭">✕</button></div>
-        <div class="ai-body">
-          <p class="ai-tip">复制下面的提示词和原文，粘贴到 <b>WorkBuddy</b> 对话发送；把 AI 的回答整段复制回来，粘到下方，点「填入文章」自动拆分。</p>
-          <div class="ai-step">
-            <div class="ai-step-head"><b>① 提示词 + 原文</b><span class="ai-step-actions"><button class="btn btn-outline btn-sm" id="btnSelectAll" type="button">全选</button><button class="btn btn-outline btn-sm" id="btnCopyPrompt" type="button">复制全部</button></span></div>
-            <textarea id="aiPromptText" rows="7" class="ai-prompt" readonly></textarea>
-            <div class="ai-copy-hint" id="aiCopyHint" hidden>自动复制被浏览器拦截了。文字已帮你全选：手机请<b>长按 → 全选 / 拷贝</b>，电脑请按 <b>Ctrl / ⌘ + C</b>。</div>
+  <dialog id="bodyDetailDialog" class="app-dialog">
+    <div class="dialog-head">
+      <h2>体重曲线详情</h2>
+      <button type="button" class="icon-btn" data-close="bodyDetailDialog">×</button>
+    </div>
+    <div id="bodyDetailChart"></div>
+    <div class="detail-line" id="bodyDetailList"></div>
+    <div class="dialog-actions">
+      <button type="button" class="secondary-btn" id="bodyDetailExportBtn">导出 CSV 并分享</button>
+      <button type="button" class="primary-btn" id="bodyDetailAddBtn">记录新数据</button>
+    </div>
+  </dialog>
+
+  <!-- 数据分享：选择时间范围 -->
+  <dialog id="shareDialog" class="app-dialog">
+    <div class="dialog-head">
+      <h2>选择导出与分享范围</h2>
+      <button type="button" class="icon-btn" data-close="shareDialog">×</button>
+    </div>
+    <p class="dialog-hint">将所选周期的训练明细导出为 CSV 文件（同一动作合并为一行，含身高体重，不含动作库和课程），同时复制到剪贴板并调起系统分享面板。心情/状态记录仅在「心情记录」里勾选后才一并导出。</p>
+    <div class="share-range-list">
+      <button type="button" class="share-range-btn" data-share-range="today"><b>今日</b><small>仅今天的记录</small></button>
+      <button type="button" class="share-range-btn" data-share-range="week"><b>本周</b><small>本周一至今</small></button>
+      <button type="button" class="share-range-btn" data-share-range="month"><b>本月</b><small>本月1日至今</small></button>
+      <button type="button" class="share-range-btn" data-share-range="year"><b>本年</b><small>今年1月至今</small></button>
+      <button type="button" class="share-range-btn" data-share-range="all"><b>全部</b><small>所有历史记录</small></button>
+    </div>
+  </dialog>
+
+  <!-- 运动打卡：跑步 / 其他运动 -->
+  <dialog id="checkinDialog" class="app-dialog">
+    <div class="dialog-head">
+      <h2>运动打卡</h2>
+      <button type="button" class="icon-btn" data-close="checkinDialog">×</button>
+    </div>
+    <label>运动类别
+      <select id="checkinType">
+        <option value="run">跑步</option>
+        <option value="other">其他运动（自定义）</option>
+      </select>
+    </label>
+
+    <div id="checkinRunFields">
+      <p class="dialog-hint">时间与距离默认必填；上传运动截图后可留空。身高体重会自动同步到身体数据，并沿用上次保存值。</p>
+      <div class="form-row-2">
+        <label>时间（分钟）*<input id="checkinMinutes" type="number" min="0.1" max="1440" step="0.1" inputmode="decimal" placeholder="例如 30"></label>
+        <label>距离（公里）*<input id="checkinDistance" type="number" min="0.01" max="500" step="0.01" inputmode="decimal" placeholder="例如 5.2"></label>
+      </div>
+      <div class="form-row-2">
+        <label>身高（cm，选填）<input id="checkinHeight" type="number" min="80" max="250" step="0.1" inputmode="decimal"></label>
+        <label>体重（kg，选填）<input id="checkinWeight" type="number" min="20" max="300" step="0.1" inputmode="decimal"></label>
+      </div>
+      <label>平均心率（次/分，选填）<input id="checkinHeartRate" type="number" min="30" max="240" step="1" inputmode="numeric"></label>
+    </div>
+
+    <div id="checkinOtherFields" class="hidden">
+      <p class="dialog-hint">自己填写运动名称、组数次数等，保存后同样进入运动记录，可一起分享给 AI 分析。</p>
+      <label>运动名称<input id="checkinName" type="text" maxlength="40" placeholder="例如：跳绳、游泳、爬楼"></label>
+      <div class="form-row-2">
+        <label>组数<input id="checkinSets" type="number" min="1" max="99" value="3" inputmode="numeric"></label>
+        <label>每组次数<input id="checkinReps" type="number" min="1" max="9999" value="20" inputmode="numeric"></label>
+      </div>
+      <div class="form-row-2">
+        <label>时长（分钟）<input id="checkinDurationMin" type="number" min="0" max="1440" step="0.1" value="0" inputmode="decimal"></label>
+        <label>重量（kg）<input id="checkinWeightKg" type="number" min="0" max="999" step="0.5" value="0" inputmode="decimal"></label>
+      </div>
+      <label>备注（选填）<textarea id="checkinNote" rows="2" placeholder="今天的状态、感受等"></textarea></label>
+    </div>
+
+    <div class="checkin-photo-block">
+      <label class="checkin-photo-label">运动截图（选填，可上传手表/软件数据截图，最多 3 张）</label>
+      <input id="checkinPhotos" type="file" accept="image/*" multiple>
+      <div id="checkinPhotoPreview" class="checkin-photo-preview"></div>
+    </div>
+
+    <div class="dialog-actions"><button type="button" class="primary-btn" id="saveCheckinBtn">保存打卡</button></div>
+  </dialog>
+
+  <!-- 打卡截图放大预览 -->
+  <dialog id="imagePreviewDialog" class="app-dialog">
+    <div class="dialog-head">
+      <h2>截图预览</h2>
+      <button type="button" class="icon-btn" data-close="imagePreviewDialog">×</button>
+    </div>
+    <img id="imagePreviewImg" alt="运动截图" class="image-preview-img">
+  </dialog>
+
+  <!-- 心情 / 训练状态记录 -->
+  <dialog id="moodDialog" class="app-dialog">
+    <div class="dialog-head">
+      <h2 id="moodDialogTitle">心情记录</h2>
+      <button type="button" class="icon-btn" data-close="moodDialog">×</button>
+    </div>
+    <p class="dialog-hint">随手记下当时的心情、训练状态，或任何想跟踪的身体数据。保存时会自动记录时间。</p>
+    <label>记录内容
+      <textarea id="moodText" rows="5" maxlength="1000" placeholder="例如：今天腿部训练状态不错，睡眠一般，膝盖轻微酸胀……"></textarea>
+    </label>
+    <div class="mood-options">
+      <label class="mood-option-check"><input id="moodExportToggle" type="checkbox"><span>导出训练数据时包含心情/状态记录</span></label>
+      <div class="mood-option-buttons">
+        <button type="button" class="small-btn" id="viewMoodHistoryBtn">查看历史心情</button>
+        <button type="button" class="small-btn" id="exportMoodBtn">单独导出状态记录</button>
+      </div>
+    </div>
+    <div class="dialog-actions"><button type="button" class="primary-btn" id="saveMoodBtn">保存</button></div>
+  </dialog>
+
+  <dialog id="moodHistoryDialog" class="app-dialog">
+    <div class="dialog-head">
+      <h2>历史心情</h2>
+      <button type="button" class="icon-btn" data-close="moodHistoryDialog">×</button>
+    </div>
+    <div id="moodHistoryList" class="stack-list"></div>
+    <div class="dialog-actions"><button type="button" class="secondary-btn" data-close="moodHistoryDialog">关闭</button></div>
+  </dialog>
+
+  <!-- 添加 / 编辑动作弹窗 -->
+  <dialog id="exerciseDialog" class="app-dialog">
+    <form id="exerciseForm" method="dialog" novalidate>
+      <div class="dialog-head">
+        <h2 id="exerciseDialogTitle">添加动作</h2>
+        <button type="button" class="icon-btn" data-close="exerciseDialog">×</button>
+      </div>
+      <input type="hidden" id="exerciseId">
+
+      <label>动作名称
+        <input id="exerciseName" required maxlength="50" placeholder="例如：弹力带后踢、凯格尔收缩">
+      </label>
+
+      <div class="form-row-2">
+        <label>动作分类（臀腿/腰腹/胸/手臂等）
+          <div class="inline-select-group">
+            <select id="exerciseMuscle"></select>
+            <button type="button" id="addCustomCategoryBtn" class="mini-outline-btn" title="新增自定义分类">＋分类</button>
           </div>
-          <div class="ai-step">
-            <div class="ai-step-head"><b>② 粘贴 AI 的回答</b></div>
-            <textarea id="aiResultText" rows="7" class="ai-prompt" placeholder="把 WorkBuddy 的回答整段粘贴到这里……"></textarea>
+        </label>
+        <label>记录类型
+          <select id="exerciseType">
+            <option value="reps">次数型</option>
+            <option value="weight">负重型</option>
+            <option value="time">时间型</option>
+          </select>
+        </label>
+        <label class="inline-label side-split-toggle">
+          <span>左右两侧分步（先左侧→休息20秒→再右侧→本组结束）</span>
+          <input id="exerciseLeftRight" type="checkbox">
+        </label>
+      </div>
+
+      <div class="form-section-box">
+        <div class="box-title">教学视频（本地上传或链接）</div>
+        <label class="inline-label pure-video-toggle">
+          <span>纯视频跟练（先勾选再上传）</span>
+          <input id="exercisePureVideo" type="checkbox">
+        </label>
+        <div id="videoStatsBox" class="video-stats-box hidden">
+          <div class="box-title">纯视频统计参数（动作名称用上方填写的名称）</div>
+          <div class="form-row-2">
+            <label>时长（秒）<input id="videoStatDuration" type="number" min="1" max="7200" value="300" inputmode="numeric"></label>
+            <label>组数<input id="videoStatSets" type="number" min="1" max="20" value="1" inputmode="numeric"></label>
           </div>
-          <div class="ai-note" id="aiDecodePreview" hidden></div>
+          <div class="form-row-2">
+            <label>负重方式
+              <select id="videoStatWeightMode">
+                <option value="self">自重</option>
+                <option value="weighted">负重</option>
+              </select>
+            </label>
+            <label>重量（kg，负重时填写）<input id="videoStatWeightKg" type="number" min="0" max="999" step="0.5" value="0" inputmode="decimal"></label>
+          </div>
+          <label>描述（可随时删空）<textarea id="videoStatNote" rows="2" placeholder="例如：跟随视频完成全套拉伸"></textarea></label>
+        </div>
+        <input id="exerciseVideoFile" type="file" accept="video/*">
+        <input id="exerciseVideoUrl" type="text" inputmode="url" placeholder="或粘贴视频直链（可选）">
+        <div id="exerciseVideoPreviewWrap" class="video-preview-wrap hidden">
+          <video id="exerciseVideoPreview" controls playsinline muted loop></video>
+          <button type="button" id="clearExerciseVideoBtn" class="small-btn danger-text">移除视频</button>
         </div>
       </div>
-      <div class="form-actions"><button type="button" class="btn btn-outline" data-close>取消</button><button type="button" class="btn btn-primary" id="btnApplyAiResult">填入文章 →</button></div>
-    </div>
-  </div>
 
-  <!-- 选词操作浮层 -->
-  <div class="modal" id="modalWordAction" hidden>
-    <div class="modal-mask" data-close></div>
-    <div class="modal-panel action-panel" role="dialog" aria-modal="true" aria-labelledby="wordActionTitle">
-      <div class="modal-head"><h3 id="wordActionTitle">选中的词句</h3><button class="icon-btn" data-close aria-label="关闭">✕</button></div>
-      <p class="word-action-quote" id="wordActionQuote"></p>
-      <div class="word-meaning-card" id="wordMeaningCard" hidden>
-        <div class="word-meaning-head"><b id="wordMeaningSource">词库释义</b><span id="wordMeaningTag"></span></div>
-        <p class="word-meaning-text" id="wordMeaningText"></p>
-        <p class="word-meaning-extra" id="wordMeaningExtra" hidden></p>
-        <button class="mini-chip" id="actMarkKnown" type="button" hidden>✓ 认识，不再提示</button>
+      <label>动作要领
+        <textarea id="exerciseNotes" rows="3" placeholder="写下标准姿势、发力点、避免代偿的注意事项……"></textarea>
+      </label>
+
+      <label>专属语音播报
+        <textarea id="exerciseCue" rows="2" placeholder="例如：注意背部挺直，发力时呼气，绝不憋气！"></textarea>
+      </label>
+
+      <label class="inline-label">起势准备缓冲（秒）
+        <input id="exPrepSeconds" type="number" min="0" max="30" value="5">
+      </label>
+
+      <div class="form-section-box">
+        <div class="box-header-inline">
+          <span class="box-title">呼吸与节拍节奏引导</span>
+          <select id="tempoPresetSelect" class="preset-select">
+            <option value="">套用节拍模板…</option>
+            <optgroup label="推撑类">
+              <option value="pushup">俯卧撑</option>
+              <option value="incline">上斜/跪姿俯卧撑</option>
+              <option value="narrow">窄距/钻石俯卧撑</option>
+            </optgroup>
+            <optgroup label="蹲腿类">
+              <option value="squat">深蹲/弓步蹲</option>
+              <option value="wall">靠墙静蹲/提踵</option>
+              <option value="sidekick">侧踢腿</option>
+            </optgroup>
+            <optgroup label="臀髋类">
+              <option value="glute">臀桥/顶髋</option>
+              <option value="kickback">后踢腿/弹力带后踢</option>
+            </optgroup>
+            <optgroup label="拉背类">
+              <option value="row">弹力带划船/面拉</option>
+              <option value="fly">弹力带夹胸</option>
+            </optgroup>
+            <optgroup label="核心类">
+              <option value="plank">平板支撑</option>
+              <option value="crunch">卷腹/死虫/鸟狗</option>
+            </optgroup>
+            <optgroup label="有氧类">
+              <option value="cardio">高抬腿/开合步</option>
+            </optgroup>
+            <optgroup label="拉伸类">
+              <option value="stretch">静态拉伸</option>
+            </optgroup>
+          </select>
+        </div>
+        <div id="tempoPhaseList" class="tempo-phase-list"></div>
+        <button type="button" id="addTempoPhaseBtn" class="mini-outline-btn full-width">＋ 添加呼吸/节拍阶段</button>
       </div>
-      <div class="word-action-list">
-        <button class="action-item" id="actAnnotate" type="button"><span>📝</span><div><b>添加注释</b><small>保存后在原文高亮，并出现在「本文单词」</small></div></button>
-        <button class="action-item" id="actTranslate" type="button"><span>🌐</span><div><b>编辑译文</b><small>修改这篇文章的整段译文</small></div></button>
-        <button class="action-item" id="actAddToWords" type="button"><span>＋</span><div><b>加入词库</b><small>有注释/释义直接用它作含义；否则打开添加框预填</small></div></button>
-        <button class="action-item" id="actSpeakWord" type="button"><span>🔊</span><div><b>朗读</b><small>可连续点，多读几遍</small></div></button>
-        <button class="action-item" id="actCopyWord" type="button"><span>📋</span><div><b>复制</b><small>复制选中的词句</small></div></button>
+
+      <div class="dialog-actions">
+        <button type="button" class="secondary-btn" data-close="exerciseDialog">取消</button>
+        <button type="submit" id="saveExerciseBtn" class="primary-btn">保存动作</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 单动作训练：设置组数/次数/休息后直接开始 -->
+  <dialog id="singleTrainDialog" class="app-dialog">
+    <div class="dialog-head">
+      <h2 id="singleTrainTitle">单动作训练</h2>
+      <button type="button" class="icon-btn" data-close="singleTrainDialog">×</button>
+    </div>
+    <p class="single-train-hint" id="singleTrainHint">只训练这一个动作，设置好后即可开始。</p>
+    <div class="form-row-3">
+      <label>组数
+        <input id="singleSets" type="number" min="1" max="99" value="1" inputmode="numeric">
+      </label>
+      <label><span id="singleTargetLabel">次数</span>
+        <input id="singleTarget" type="number" min="1" max="9999" value="12" inputmode="numeric">
+      </label>
+      <label>组间休息（秒）
+        <input id="singleRest" type="number" min="0" max="600" value="40" inputmode="numeric">
+      </label>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="secondary-btn" data-close="singleTrainDialog">取消</button>
+      <button type="button" class="primary-btn" id="startSingleTrainBtn">开始训练</button>
+    </div>
+  </dialog>
+
+  <!-- 新建 / 编辑课程弹窗 -->
+  <dialog id="planDialog" class="app-dialog plan-dialog">
+    <form id="planForm" method="dialog">
+      <div class="dialog-head">
+        <h2 id="planDialogTitle">新建课程</h2>
+        <button type="button" class="icon-btn" data-close="planDialog">×</button>
+      </div>
+      <input type="hidden" id="planId">
+      <label>课程名称
+        <input id="planName" required maxlength="60" placeholder="例如：臀腿塑形 + 盆底肌强化">
+      </label>
+
+      <!-- 课程内直接自定义动作面板 -->
+      <div class="quick-custom-box">
+        <button type="button" id="toggleQuickCustomBtn" class="quick-custom-toggle">
+          <span>＋ 动作库里没有？点此直接自定义动作并加入课程</span>
+          <strong id="quickCustomArrow">▾</strong>
+        </button>
+        <div id="quickCustomPanel" class="quick-custom-panel hidden">
+          <div class="form-row-2">
+            <input id="qcName" placeholder="新动作名称（如：单腿臀桥）" maxlength="50">
+            <select id="qcMuscle"></select>
+          </div>
+          <div class="form-row-4">
+            <select id="qcType">
+              <option value="reps">次数型</option>
+              <option value="weight">负重型</option>
+              <option value="time">时间型</option>
+            </select>
+            <input id="qcSets" type="number" min="1" max="20" value="3" placeholder="组数" title="组数">
+            <input id="qcTarget" type="number" min="1" max="999" value="12" placeholder="次数/秒" title="目标次数或秒数">
+            <input id="qcRest" type="number" min="0" max="600" value="45" placeholder="休息秒" title="组间休息秒">
+          </div>
+          <input id="qcCue" placeholder="专属语音提示（可选，如：顶峰收缩2秒，缓慢下放）">
+          <button type="button" id="saveQuickCustomBtn" class="small-btn blue full-width">保存并加入当前课程</button>
+        </div>
+      </div>
+
+      <div class="subheading-row">
+        <span class="subheading">已选动作顺序与参数（可调顺序/改参数，点“+1次”可间隔重复同一动作）</span>
+      </div>
+      <div id="selectedPlanItems" class="selected-plan-list"></div>
+
+      <div class="subheading-row">
+        <span class="subheading">从动作库勾选添加</span>
+        <div class="search-with-clear mini-search-wrap">
+          <input id="planExerciseSearch" class="mini-search" placeholder="筛选动作…">
+          <button type="button" id="clearPlanExerciseSearchBtn" class="search-clear-btn mini" title="清除筛选内容">×</button>
+        </div>
+      </div>
+      <div id="planExerciseChoices" class="choice-list"></div>
+
+      <div class="dialog-actions">
+        <button type="button" class="secondary-btn" data-close="planDialog">取消</button>
+        <button type="button" class="secondary-btn" id="previewPlanBtn">预览课程</button>
+        <button type="submit" class="primary-btn">保存课程</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 课程详情：查看课程组成与预计用时 -->
+  <dialog id="planDetailDialog" class="app-dialog">
+    <div class="dialog-head">
+      <h2 id="planDetailTitle">课程详情</h2>
+      <button type="button" class="icon-btn" data-close="planDetailDialog">×</button>
+    </div>
+    <div id="planDetailContent"></div>
+    <div class="dialog-actions">
+      <button type="button" class="secondary-btn" data-close="planDetailDialog">完成</button>
+      <button type="button" class="primary-btn" id="planDetailStartBtn">开始运动</button>
+    </div>
+  </dialog>
+
+  <!-- 本周课表：编辑单个时段格子 -->
+  <dialog id="weeklyCellDialog" class="app-dialog">
+    <div class="dialog-head">
+      <h2 id="weeklyCellTitle">编辑时段</h2>
+      <button type="button" class="icon-btn" data-close="weeklyCellDialog">×</button>
+    </div>
+    <div class="form-row">
+      <label>文字安排（选填）<input id="weeklyCellText" type="text" maxlength="40" placeholder="如：跑步 5km、休息、拉伸"></label>
+    </div>
+    <div class="form-row weekly-plan-add-row">
+      <label>关联课程（可添加多个）<select id="weeklyCellPlan"><option value="">选择课程</option></select></label>
+      <button type="button" class="small-btn" id="weeklyCellAddPlanBtn">＋ 添加</button>
+    </div>
+    <div id="weeklyCellPlanList" class="weekly-plan-list"></div>
+    <p class="hint">同一时段可以放多个课程：选好后点「＋ 添加」，可逐个移除。文字和课程也可以都填；表格里点课程名可查看动作详情。</p>
+    <div class="dialog-actions">
+      <button type="button" class="small-btn danger-text" id="weeklyCellClearBtn">清除本格</button>
+      <button type="button" class="primary-btn" id="weeklyCellSaveBtn">保存</button>
+    </div>
+  </dialog>
+
+  <!-- 课表：导入 CSV -->
+  <dialog id="weeklyImportDialog" class="app-dialog">
+    <div class="dialog-head">
+      <h2>导入课表 CSV</h2>
+      <button type="button" class="icon-btn" data-close="weeklyImportDialog">×</button>
+    </div>
+    <div class="form-row">
+      <label>选择 CSV 文件<input id="weeklyImportFileDialog" type="file" accept=".csv,.txt,text/csv,text/plain"></label>
+    </div>
+    <div class="form-row">
+      <label>或直接粘贴 CSV 内容<textarea id="weeklyImportText" rows="8" placeholder="可先点「下载模板」，用记事本或表格软件编辑后，把内容粘贴到这里"></textarea></label>
+    </div>
+    <p class="hint">同名课程：可覆盖原课程（课程 ID 不变，已关联格子不断链），或新建并在名称后加日期。</p>
+    <div id="weeklyImportPreview" class="import-preview"></div>
+    <div class="form-row">
+      <label>遇到同名课程
+        <select id="weeklySameNameMode">
+          <option value="overwrite">覆盖同名课程</option>
+          <option value="rename">新建课程（名称后加日期）</option>
+        </select>
+      </label>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="small-btn" data-close="weeklyImportDialog">取消</button>
+      <button type="button" class="primary-btn" id="weeklyImportConfirmBtn" disabled>确认导入</button>
+    </div>
+  </dialog>
+
+  <!-- 课表：历史周 -->
+  <dialog id="weeklyHistoryDialog" class="app-dialog">
+    <div class="dialog-head">
+      <h2>历史课表</h2>
+      <button type="button" class="icon-btn" data-close="weeklyHistoryDialog">×</button>
+    </div>
+    <p class="hint">每周按周起始日期保存，点「查看」切换，点「删除」移除历史周（本周不可删）。</p>
+    <div id="weeklyHistoryList" class="history-list"></div>
+    <div class="dialog-actions"><button type="button" class="primary-btn" data-close="weeklyHistoryDialog">完成</button></div>
+  </dialog>
+
+  <!-- 课程预览：编辑中课程的组成与预计用时 -->
+  <dialog id="planPreviewDialog" class="app-dialog">
+    <div class="dialog-head">
+      <h2 id="planPreviewTitle">课程预览</h2>
+      <button type="button" class="icon-btn" data-close="planPreviewDialog">×</button>
+    </div>
+    <div id="planPreviewContent"></div>
+    <div class="dialog-actions">
+      <button type="button" class="secondary-btn" id="previewBackToEditBtn">继续编辑</button>
+      <button type="button" class="primary-btn" id="previewSavePlanBtn">保存课程</button>
+    </div>
+  </dialog>
+
+  <!-- 动作详情 / 历史趋势弹窗 -->
+  <dialog id="detailDialog" class="app-dialog">
+    <div class="dialog-head">
+      <h2 id="detailTitle">动作详情</h2>
+      <button type="button" class="icon-btn" data-close="detailDialog">×</button>
+    </div>
+    <div id="detailTabs" class="detail-tabs hidden">
+      <button type="button" class="tab-btn active" data-detail-tab="info">动作要领与视频</button>
+      <button type="button" class="tab-btn" data-detail-tab="history">历史记录与趋势</button>
+    </div>
+    <div id="detailContent"></div>
+    <div class="dialog-actions">
+      <button type="button" class="primary-btn" data-close="detailDialog">完成</button>
+    </div>
+  </dialog>
+
+  <!-- 训练执行弹窗 -->
+  <dialog id="runnerDialog" class="runner-dialog">
+    <div class="runner-top">
+      <span id="runnerPlanName">训练进行中</span>
+      <span id="runnerClock" class="runner-clock" title="本次课程累计用时">00:00</span>
+      <div class="runner-top-actions">
+        <button class="icon-btn light" id="runnerCueBtn" type="button" title="重播动作提示">🔊</button>
+        <button class="icon-btn light" id="runnerCloseBtn" type="button">×</button>
       </div>
     </div>
-  </div>
+    <div class="runner-progress"><div id="runnerProgressBar"></div></div>
+    <div id="runnerBody" class="runner-body"></div>
+  </dialog>
 
-  <!-- 注释 / 译文输入弹窗 -->
-  <div class="modal" id="modalWordInput" hidden>
-    <div class="modal-mask" data-close></div>
-    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="wordInputTitle">
-      <div class="modal-head"><h3 id="wordInputTitle">添加注释</h3><button class="icon-btn" data-close aria-label="关闭">✕</button></div>
-      <p class="word-input-word" id="wordInputWord"></p>
-      <form id="wordInputForm" class="editor-form">
-        <label><span id="wordInputLabel">含义 / 注释 <b>*</b></span><textarea id="fieldWordInput" rows="3" required placeholder="写下含义或笔记"></textarea></label>
-        <div class="form-actions"><button type="button" class="btn btn-outline" data-close>取消</button><button type="submit" class="btn btn-primary" id="btnSaveWordInput">保存</button></div>
-      </form>
+  <!-- 训练中喇叭按钮呼出的音量设置 -->
+  <dialog id="volumeDialog" class="app-dialog volume-dialog">
+    <div class="dialog-head">
+      <h2>音量设置</h2>
+      <button type="button" class="icon-btn" data-close="volumeDialog">×</button>
     </div>
-  </div>
-
-  <!-- 智能识别弹窗 -->
-  <div class="modal" id="modalSmartImport" hidden>
-    <div class="modal-mask" data-close></div>
-    <div class="modal-panel smart-panel" role="dialog" aria-modal="true" aria-labelledby="smartTitle">
-      <div class="modal-head"><h3 id="smartTitle">智能识别粘贴</h3><button class="icon-btn" data-close aria-label="关闭">✕</button></div>
-      <div class="smart-body">
-        <p class="smart-tip">每行一条，<b>词 + 分隔符 + 中文</b>；也支持先粘一串词、空行、再粘一串释义，或奇偶行交替。分隔符可用 <b>-、：、|、=、Tab、逗号</b>。像粘快递地址一样贴进来即可。</p>
-        <textarea id="smartText" rows="7" class="import-paste" placeholder="hablar - 说话&#10;mañana，明天&#10;¿Cómo estás? | 你好吗？&#10;tomar el café = 喝咖啡"></textarea>
-        <div class="smart-actions"><button type="button" class="btn btn-primary" id="btnSmartRecognize">自动识别 →</button></div>
-        <div id="smartPreview" class="smart-preview" hidden></div>
-        <div class="smart-note">识别后默认进<b>释义池</b>（文章点词可查、不复习）；勾选「加入词库」的才会开始复习。</div>
-        <div class="form-actions"><button type="button" class="btn btn-outline" data-close>取消</button><button type="button" class="btn btn-primary" id="btnSmartSave" hidden>保存全部</button></div>
-      </div>
+    <p class="volume-note">语音与视频受手机系统音量限制，App 内最高 100%；滴滴提示音可增强到 200%。</p>
+    <div class="volume-row"><label>语音播报 <span id="speechVolumeVal">100%</span></label><input id="speechVolume" type="range" min="0" max="100" step="10" value="100"></div>
+    <div class="volume-row"><label>滴滴提示音 <span id="cueVolumeVal">100%</span></label><input id="cueVolume" type="range" min="0" max="200" step="10" value="100"></div>
+    <div class="volume-row"><label>跟练视频 <span id="videoVolumeVal">100%</span></label><input id="videoVolume" type="range" min="0" max="100" step="10" value="100"></div>
+    <div class="dialog-actions">
+      <button type="button" class="secondary-btn" id="volumeReplayCueBtn">重播提示</button>
+      <button type="button" class="primary-btn" data-close="volumeDialog">完成</button>
     </div>
-  </div>
+  </dialog>
 
-  <!-- 批量导入弹窗 -->
-  <div class="modal" id="modalImportTable" hidden>
-    <div class="modal-mask" data-close></div>
-    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="importTitle">
-      <div class="modal-head"><h3 id="importTitle">批量导入词表</h3><button class="icon-btn" data-close aria-label="关闭">✕</button></div>
-      <div class="import-body">
-        <p class="import-tip">列顺序：<b>单词/句子 → 含义 → 动词原型(可选) → 语境(可选)</b>。第一行是表头会自动跳过。支持 .xlsx / .csv，也可直接从 Excel 复制粘贴。</p>
-        <input type="file" id="fileImportTable" accept=".xlsx,.csv,.txt" class="import-file">
-        <div class="import-or">— 或者 —</div>
-        <textarea id="importPaste" rows="5" class="import-paste" placeholder="从 Excel 选中几列复制，粘贴到这里（每行一词，列用 Tab 或逗号分隔）\n例如：\nhola	你好\nser	是	原形 ser"></textarea>
-        <div id="importPreview" class="import-preview" hidden></div>
-        <div class="form-actions"><button type="button" class="btn btn-outline" data-close>取消</button><button type="button" class="btn btn-primary" id="btnDoImport">导入</button></div>
-      </div>
+  <!-- 恢复训练确认弹窗（退出后再回来时询问是否继续） -->
+  <dialog id="resumeTrainingDialog" class="reminder-alert-dialog">
+    <div class="ra-icon">⏸</div>
+    <div class="ra-title">继续上次训练？</div>
+    <div class="ra-text" id="resumeTrainingText">上次训练尚未完成，是否继续？</div>
+    <div class="runner-controls">
+      <button type="button" class="alt" id="resumeTrainingNo">放弃</button>
+      <button type="button" class="main" id="resumeTrainingYes">继续训练</button>
     </div>
-  </div>
+  </dialog>
 
-  <!-- 使用说明 -->
-  <div class="modal" id="modalHelp" hidden>
-    <div class="modal-mask" data-close></div>
-    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
-      <div class="modal-head"><h3 id="helpTitle">使用说明</h3><button class="icon-btn" data-close aria-label="关闭">✕</button></div>
-      <div class="help-body">
-        <p><b>1. 收集：</b>首页点「添加新词」，填单词/句子和含义，可选填动词原型（词形变化）和语境。保存后自动进入待学习。</p>
-        <p><b>2. 学习：</b>点「开始学习」先学今日新词，学完自动进入今日到期复习；两部分都完成后可选<b>「继续复习」或「继续学新词」</b>（继续后不再设上限，一次放入全部）。也可以直接点首页的<b>「待复习 / 今日新词」</b>统计卡，分别只复习到期卡片、只从新词阶段开始，「已记住」统计卡直达词库对应列表。看词句<b>自己先回想</b>，然后直接在词句下方选「忘记 / 一般 / 简单」——<b>选完会自动翻到含义面</b>核对。新词第一次只有「忘记 / 一般」两档。</p>
-        <p><b>3. 下一张：</b>翻到含义面后，卡片下方有醒目的<b>「下一张 →」</b>按钮，点它继续下一个词；想再看词句可点「返回词句」。核对完含义再进入下一张，记得更牢。</p>
-        <p><b>4. 完成后：</b>当天计划的词学完后会出现完成页，显示本轮已学数量。可选择「继续学习」（提前复习未到期的词）、「返回首页」或「去词库添加新词」。</p>
-        <p><b>5. 规律：</b>答对的间隔依次是 <b>1 天 → 3 天 → 7 天 → 15 天 → 30 天</b>；「简单」跨两级，「忘记」20 分钟后再来一遍。走完整个阶梯后标记「已记住」。</p>
-        <p><b>6. 词库：</b>可搜索、筛选、编辑、删除，也能多选批量处理。「待学习 / 已记住」是要背的词；「释义池」是所有见过的词（查得到意思、不参加复习），加入词库后仍会留在释义池里。想背哪条就在释义池里单独加入词库。</p>
-        <p><b>7. 发音：</b>在「我的 → 发音语言」选好语言（如西班牙语），再用「试听」确认。首次使用外语请在手机系统里下载对应语音。</p>
-        <p><b>8. 智能识别：</b>在「我的 → 智能识别粘贴」或「词库 → ✨ 智能识别」，把一堆「单词/句子 + 中文释义」贴进去（每行一条，用 -、：、|、逗号或 Tab 隔开；也可先词后义分两块），点「自动识别」后逐条核对、可改可删。<b>默认只进释义池，不增加复习负担</b>；想背哪条就勾上「加入词库」。认识的可在文章里点词选「认识，不再提示」。</p>
-        <p><b>9. 文章精读：</b>底部「文章」Tab 粘贴西语美文，译文整段粘贴即可（不需要一句一对应）。详情页依次显示<b>整段原文 → 整段译文 → 语法讲解 → 全文备注</b>。<b>点任意单词/短语会直接弹出词库或释义池里已有的含义</b>（像多邻国那样）；词组会整段高亮、点一下出释义。也可以添加注释、加入词库、朗读（可连点多读几遍）、复制——操作后浮层不关闭。动词变位请在词条的「词形补充」里写上原形和各变位（如 hablar；hablé；hablando）。长按或拖选可取短语整句，加注释后整段可点。「📖 本文单词」和「编辑」按钮就在<b>「原文」标题同一行的右侧</b>。</p>
-        <p><b>10. AI 解读：</b>在文章详情页点「✨ AI 解读」，复制弹窗里已固定好的提示词和原文，粘到 WorkBuddy 发送；提示词要求逐句完整译文、慈爱老师口吻的语法讲解（每点造两句）、以及「单词 | 含义 | 语法说明」三列词表（含固定搭配与动词变位）。再把 AI 回答整段粘回弹窗，点「填入文章」——译文按行拼成整段填入，语法讲解存进语法板块，三列词表自动送进智能识别框（默认不入库，勾选才进）。「复制全部」若被浏览器限制，会自动全选并给出常驻提示，手机长按「拷贝」、电脑按 Ctrl / ⌘ + C 即可；也可以直接点旁边的「全选」。</p>
-        <p><b>11. 随机测试：</b>底部「测试」Tab，输入题数（如 20），选好范围和方向，系统从学过的词里随机抽题，中外互译随机出现。点「显示答案」后自评，结束显示正确率和错题回顾。若还没有「已学过」的词，按钮仍可点，会提示你先学习或勾选「已记住 / 标记认识」。</p>
-        <p><b>12. 备份：</b>在「我的」导出 JSON（含卡片、释义池、文章和文件夹分类），换手机时在同一页面恢复即可。</p>
-        <p><b>13. 重复提醒：</b>从释义池加入词库、手动新建词库、或在文章里一键入库时，如果词库里已经有相同的词（忽略大小写和重音），会先弹窗提醒，默认<b>不重复添加</b>；确实还要加再点「确定」。</p>
-        <p><b>14. 文章分类：</b>文章页右上「＋ 新建文章」「📁 新建文件夹」。建好文件夹后，新建/编辑文章时可选分类；列表按文件夹分组显示，文件夹标题右侧的 ✎ / 🗑 可重命名或删除（删文件夹只会把文章移到「未分类」，文章不删）。列表上方搜索框按标题检索，下面的分类条可筛选。</p>
-        <p><b>15. 已学习：</b>文章列表每篇标题右侧有「🔖 未学 / 已学」按钮，点一下切换；文章详情页标题旁也有同样按钮，读完随手标记。已学文章标题会变淡，方便区分学了哪篇。</p>
-        <p class="help-tip">小提示：电脑上可用数字键 1/2/3 直接选难度并翻面。</p>
-      </div>
+  <!-- 备份提醒弹窗（超过 7 天未备份时提示） -->
+  <dialog id="backupReminderDialog" class="reminder-alert-dialog">
+    <div class="ra-icon">⇩</div>
+    <div class="ra-title">该备份数据啦</div>
+    <div class="ra-text" id="backupReminderText">距离上次备份已经超过 7 天了，建议导出一次 JSON 备份。</div>
+    <div class="runner-controls">
+      <button type="button" class="alt" id="backupRemindLater">稍后再说</button>
+      <button type="button" class="main" id="backupRemindNow">立即备份</button>
     </div>
+  </dialog>
+
+  <!-- 续练浮窗：暂停退出训练界面后显示，点继续回到刚才的进度 -->
+  <div id="resumeFloat" class="resume-float hidden">
+    <div class="rf-info"><b id="resumeFloatTitle">继续训练</b><small id="resumeFloatSub">点击回到刚才暂停的进度</small></div>
+    <button type="button" id="resumeFloatGo" class="rf-btn go">继续</button>
+    <button type="button" id="resumeFloatClose" class="rf-btn close" title="放弃这次训练">×</button>
   </div>
 
-  <!-- 通用确认 -->
-  <div class="modal" id="modalConfirm" hidden>
-    <div class="modal-mask" data-close></div>
-    <div class="modal-panel confirm-panel" role="alertdialog" aria-modal="true">
-      <h3 id="confirmTitle">确认操作</h3><p id="confirmMessage"></p>
-      <div class="form-actions"><button class="btn btn-outline" data-close>取消</button><button class="btn btn-primary" id="btnConfirmOk" type="button">确定</button></div>
-    </div>
-  </div>
-
-  <div class="toast" id="toast" hidden></div>
-</div>
-
-<script src="storage.js"></script>
-<script src="seed-articles.js"></script>
-<script src="review.js"></script>
-<script src="importer.js"></script>
-<script src="ui.js"></script>
-<script src="smartimport.js"></script>
-<script src="articles.js"></script>
-<script src="test.js"></script>
-<script src="app.js"></script>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js" defer></script>
 </body>
 </html>
