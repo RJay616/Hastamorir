@@ -1,61 +1,68 @@
-// 版本规范：1.1、1.2 小迭代；2.1 起为大改版
-const CACHE_VERSION = '1.67';
-const CACHE_NAME = `fitlog-v${CACHE_VERSION}-cache`;
-const APP_FILES = [
+/* 拾词 Service Worker —— 离线可用 + 静态资源缓存 */
+const CACHE_NAME = 'shici-v3.4.0';
+const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css',
+  './style.css',
+  './storage.js',
+  './seed-articles.js',
+  './review.js',
+  './ui.js',
   './app.js',
-  './manifest.webmanifest',
+  './articles.js',
+  './importer.js',
+  './smartimport.js',
+  './test.js',
+  './manifest.json',
   './icon.svg',
   './icon-192.png',
   './icon-512.png'
 ];
 
-self.addEventListener('install', event => {
+self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES))
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(CORE_ASSETS))
+      .then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
-self.addEventListener('activate', event => {
+self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(
-        keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))
-      )
-    )
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+      ))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+
+  // 导航请求：网络优先，离线时回退缓存首页
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+          return response;
+        })
+        .catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
+  // 静态资源：网络优先，离线时回退缓存（保证代码改完刷新即生效，不再被旧缓存挡住）
   event.respondWith(
-    fetch(event.request)
-      .then(response => {
+    fetch(request).then((response) => {
+      if (response && response.status === 200) {
         const copy = response.clone();
-        if (new URL(event.request.url).origin === self.location.origin) {
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-        }
-        return response;
-      })
-      .catch(() =>
-        caches.match(event.request).then(cached => cached || caches.match('./index.html'))
-      )
-  );
-});
-
-// 点击提醒通知后打开并聚焦 App
-self.addEventListener('notificationclick', event => {
-  event.notification.close();
-  event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-      for (const client of list) {
-        if ('focus' in client) return client.focus();
+        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
       }
-      if (clients.openWindow) return clients.openWindow('./');
-    })
+      return response;
+    }).catch(() => caches.match(request))
   );
 });
