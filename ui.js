@@ -312,6 +312,32 @@ window.ShiciUI = (function () {
       btnNew.hidden = !opts.showContinueNew;
       if (opts.continueNewText) btnNew.textContent = opts.continueNewText;
     }
+    // v3.4：只在「今日新词与复习已完成」页显示今日已学单词入口
+    const btnLearned = $('btnTodayLearned');
+    if (btnLearned) btnLearned.hidden = !opts.showTodayLearned;
+  }
+
+  /** v3.4：今日已学单词弹窗 —— 今日新词 / 今日复习，列出单词、含义、语法说明 */
+  function showTodayLearned(groups) {
+    groups = groups || {};
+    const newCards = Array.isArray(groups.newCards) ? groups.newCards : [];
+    const reviewCards = Array.isArray(groups.reviewCards) ? groups.reviewCards : [];
+    const line = (label, value) => '<div class="today-line"><b>' + label + '：</b>' +
+      (value ? esc(value) : '<span class="muted">—</span>') + '</div>';
+    const item = (c, i) => {
+      const meanings = Array.isArray(c.meanings) ? c.meanings.filter(Boolean) : [];
+      const meaning = String(c.back || '') + (meanings.length ? '（另义：' + meanings.join('；') + '）' : '');
+      let html = '<div class="today-item"><div class="today-word">' + (i + 1) + '. ' + esc(c.front) + '</div>';
+      html += line('含义', meaning);
+      html += line('语法说明', c.extra);
+      if (c.context) html += line('例句 / 语境', c.context);
+      return html + '</div>';
+    };
+    const group = (title, list) => '<div class="today-group"><div class="today-group-head">' + title +
+      '<span>' + list.length + ' 个</span></div>' +
+      (list.length ? list.map(item).join('') : '<div class="today-empty">今天这类还没有学习记录</div>') + '</div>';
+    $('todayLearnedList').innerHTML = group('今日新词', newCards) + group('今日复习', reviewCards);
+    openModal('modalTodayLearned');
   }
 
   function openEditor(card) {
@@ -532,6 +558,8 @@ window.ShiciUI = (function () {
     $('btnContinueStudy').addEventListener('click', () => H.onContinue && H.onContinue());
     const btnContinueNewWords = $('btnContinueNewWords');
     if (btnContinueNewWords) btnContinueNewWords.addEventListener('click', () => H.onContinueNewWords && H.onContinueNewWords());
+    const btnTodayLearned = $('btnTodayLearned');
+    if (btnTodayLearned) btnTodayLearned.addEventListener('click', () => H.onShowTodayLearned && H.onShowTodayLearned());
     $('btnBackHome').addEventListener('click', () => H.onNav && H.onNav('home'));
 
     $('settingLimit').addEventListener('change', (e) => H.onSettingChange && H.onSettingChange('dailyLimit', Math.max(0, parseInt(e.target.value, 10) || 0)));
@@ -620,7 +648,7 @@ window.ShiciUI = (function () {
   return {
     init, $, toast, closeModal, openModal, confirm, switchPage, updateStats, setWordTab,
     renderWords, renderRecent, renderPlanList, updateBatchBar, clearSelection, getSelected,
-    setCard, flipCard, revealAnswer, isFlipped, showNextButton, showReviewEmpty, openEditor, openLimit, getEditorValues,
+    setCard, flipCard, revealAnswer, isFlipped, showNextButton, showReviewEmpty, showTodayLearned, openEditor, openLimit, getEditorValues,
     showImportPreview, loadVoices, speak, fillSettings, setTheme, esc
   };
 })();

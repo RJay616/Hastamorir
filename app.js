@@ -114,6 +114,17 @@
     else startPhase('new');
   }
 
+  /** v3.4：今天实际学过的卡 —— 今天首次学 = 新词，之前学过今天复习 = 复习，按学习时间排序 */
+  function todayLearnedGroups() {
+    const today = R.todayStart();
+    const learned = cards.filter((c) => Number(c.lastStudiedAt) >= today);
+    const byTime = (a, b) => Number(a.lastStudiedAt) - Number(b.lastStudiedAt);
+    return {
+      newCards: learned.filter((c) => Number(c.firstStudiedAt) >= today).sort(byTime),
+      reviewCards: learned.filter((c) => Number(c.firstStudiedAt) < today).sort(byTime)
+    };
+  }
+
   /** v3.3：今日新词 + 到期复习都学完后的「二选一」完成页 */
   function showSessionDone() {
     currentId = null;
@@ -127,7 +138,8 @@
         : '今天的新词和到期复习都完成了，可以回首页看看进度，或去词库添加新词。',
       doneCount: doneCount,
       showContinue: canReview, continueText: '继续复习（' + queue.extraCards.length + ' 张）',
-      showContinueNew: canNew, continueNewText: '继续学新词（' + queue.newCardsRemain.length + ' 个）'
+      showContinueNew: canNew, continueNewText: '继续学新词（' + queue.newCardsRemain.length + ' 个）',
+      showTodayLearned: true
     });
   }
 
@@ -626,6 +638,7 @@
       onEdit: (id) => { editingId = id; U.openEditor(getCard(id)); },
       onFlip: () => U.flipCard(settings.autoSpeak, settings.voiceURI),
       onFeedback, onNext, onContinue, onContinueNewWords, onNav, onStat, startPlanNew,
+      onShowTodayLearned: () => U.showTodayLearned(todayLearnedGroups()),
       onSearch: (q) => { searchText = q; U.renderWords(filteredWords()); U.clearSelection(); },
       onFilter: (v) => { filterValue = v; U.renderWords(filteredWords()); U.clearSelection(); },
       onTab: (t) => {
