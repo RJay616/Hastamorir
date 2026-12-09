@@ -21,7 +21,42 @@
   // v3.3：学习分阶段。'new'=今日新词 → 'due'=今日到期复习 → 结束二选一：'extra'=继续复习（不限量）/ 'newRemain'=继续学新词（不限量）
   let studyPhase = 'new';
   let page = 'home';
+  let donePollTimer = null;   // v3.6：完成页到期轮询
+  let dueStamp = new Map();   // v3.6: cardId -> 已处理过的到期时间戳；评分会更新到期戳，故「忘记」后再次到点仍可插入
   const articleHooks = { editingId: null };
+
+  function clearDonePoll() { if (donePollTimer) { clearInterval(donePollTimer); donePollTimer = null; } }
+
+  /** v3.6：卡片当前到期时间戳（短间隔优先） */
+  function dueStampOf(c) { return Number(c.shortReviewAt || c.nextReview) || 0; }
+
+  /** v3.6：把当前会话的卡标记为「本次到期已处理」，避免重复插入 */
+  function markSessionDue() {
+    session.forEach((x) => {
+      const c = getCard(x.id);
+      if (c) dueStamp.set(c.id, dueStampOf(c));
+    });
+  }
+
+  /** v3.6：重建队列，取出「新到期、且该到期事件尚未处理过」的卡（含「忘记」后短间隔再次到点） */
+  function takeNewDueCards() {
+    queue = R.buildQueue(cards, settings);
+    const now = Date.now();
+    return queue.dueCards.filter((c) => {
+      if (R.isMastered(c) || !R.isDue(c, now)) return false;
+      const st = dueStampOf(c);
+      if (dueStamp.get(c.id) === st) return false; // 这次到期已处理过
+      dueStamp.set(c.id, st);
+      return true;
+    });
+  }
+
+  /** 把新到期卡插入当前会话剩余队列，返回插入数量 */
+  function insertDueCards(list) {
+    if (!list || !list.length) return 0;
+    session = session.concat(list.map((c) => ({ id: c.id })));
+    return list.length;
+  }
 
   function save() { S.saveCards(cards); }
   function getCard(id) { return cards.find((c) => c.id === id); }
@@ -97,9 +132,12 @@
    *   new 空 → 直接进 due；due 空 → 直接到「二选一」完成页；extra/newRemain 空 → 完成页。
    */
   function startPhase(phase) {
+    clearDonePoll();
+    queue = R.buildQueue(cards, settings); // v3.6：进入阶段时刷新队列，纳入期间新到期的卡
     studyPhase = phase;
     session = cardsForPhase(phase);
     sessionIndex = 0;
+    markSessionDue();
     if (!session.length) {
       if (phase === 'new') { startPhase('due'); return; }
       showSessionDone();
@@ -114,23 +152,45 @@
     else startPhase('new');
   }
 
-  /** v3.4：今天实际学过的卡 —— 今天首次学 = 新词，之前学过今天复习 = 复习，按学习时间排序 */
+  /** v3.5：今天学过的卡 —— 新词组=今天首次学；复习组=今天复习过（含今天新学后又复习的，可同时出现在两组），按学习时间排序 */
   function todayLearnedGroups() {
     const today = R.todayStart();
     const learned = cards.filter((c) => Number(c.lastStudiedAt) >= today);
     const byTime = (a, b) => Number(a.lastStudiedAt) - Number(b.lastStudiedAt);
-    return {
-      newCards: learned.filter((c) => Number(c.firstStudiedAt) >= today).sort(byTime),
-      reviewCards: learned.filter((c) => Number(c.firstStudiedAt) < today).sort(byTime)
-    };
+    const newCards = learned.filter((c) => Number(c.firstStudiedAt) >= today).sort(byTime);
+    const reviewCards = learned.filter((c) => {
+      const first = Number(c.firstStudiedAt) || 0;
+      const last = Number(c.lastStudiedAt) || 0;
+      return first < today || last > first;
+    }).sort(byTime);
+    return { newCards: newCards, reviewCards: reviewCards, total: learned.length };
+  }
+
+  /** v3.6：完成页停留期间，定时检查是否有单词到复习时间，有则直接插入继续复习 */
+  function startDonePoll() {
+    clearDonePoll();
+    donePollTimer = setInterval(() => {
+      if (page !== 'study' || currentId !== null) return; // currentId 为空 = 正停在完成页
+      const fresh = takeNewDueCards();
+      if (!fresh.length) return;
+      clearDonePoll();
+      U.toast('有 ' + fresh.length + ' 个单词到复习时间，已自动继续复习');
+      studyPhase = 'due';
+      session = fresh.map((c) => ({ id: c.id }));
+      sessionIndex = 0;
+      showNextCard();
+    }, 15000);
   }
 
   /** v3.3：今日新词 + 到期复习都学完后的「二选一」完成页 */
   function showSessionDone() {
     currentId = null;
+    startDonePoll();
     const doneCount = session.length;
     const canReview = queue.extraCards.length > 0;
     const canNew = queue.newCardsRemain.length > 0;
+    // v3.5：按钮上直接显示今日已学总数
+    const learnedTotal = todayLearnedGroups().total;
     U.showReviewEmpty({
       emoji: '👍', title: '今日新词与复习已完成',
       desc: canReview || canNew
@@ -139,18 +199,25 @@
       doneCount: doneCount,
       showContinue: canReview, continueText: '继续复习（' + queue.extraCards.length + ' 张）',
       showContinueNew: canNew, continueNewText: '继续学新词（' + queue.newCardsRemain.length + ' 个）',
-      showTodayLearned: true
+      showTodayLearned: true, todayLearnedText: '今日已学单词（' + learnedTotal + '）'
     });
   }
 
   function showNextCard() {
     if (sessionIndex >= session.length) {
       currentId = null;
-      const doneCount = session.length;
       // v3.3 阶段流转：新词学完 → 通知并自动进入到期复习；复习学完 → 二选一
       if (studyPhase === 'new') {
         U.toast('今日新词已学完，开始复习今日该复习的单词');
         startPhase('due');
+        return;
+      }
+      // v3.6：复习阶段结束前，把学习途中新到期的卡插进来继续复习，不必回主页重新点开始
+      const fresh = takeNewDueCards();
+      if (fresh.length) {
+        const n = insertDueCards(fresh);
+        U.toast('有 ' + n + ' 个单词到复习时间，已自动插入继续复习');
+        showNextCard();
         return;
       }
       showSessionDone();
@@ -223,6 +290,7 @@
 
   function onNav(target, opts) {
     page = target;
+    if (target !== 'study') clearDonePoll(); // v3.6：离开学习页停止到期轮询
     U.switchPage(target, opts);
     if (target === 'study' && !(opts && opts.keepSession)) {
       // 两个入口（首页「开始学习」/ 底部「学习」）统一走这里，保证每次进入都是干净、可继续的状态

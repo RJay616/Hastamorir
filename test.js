@@ -93,6 +93,8 @@ window.ShiciTest = (function () {
       return Object.assign({}, item, { mode });
     });
     index = 0; right = 0; wrong = 0; wrongItems = [];
+    // v3.6：进入专注答题页 —— 收起设置区，答题卡成为当前页主体（像学习卡片那样）
+    $('testSetup').hidden = true;
     $('testResult').hidden = true;
     $('testStage').hidden = false;
     showQuestion();
@@ -162,6 +164,7 @@ window.ShiciTest = (function () {
   function quit() {
     $('testStage').hidden = true;
     $('testResult').hidden = true;
+    $('testSetup').hidden = false; // v3.6：退出后恢复设置区
     refreshPoolInfo();
   }
 

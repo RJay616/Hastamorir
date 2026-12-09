@@ -314,14 +314,21 @@ window.ShiciUI = (function () {
     }
     // v3.4：只在「今日新词与复习已完成」页显示今日已学单词入口
     const btnLearned = $('btnTodayLearned');
-    if (btnLearned) btnLearned.hidden = !opts.showTodayLearned;
+    if (btnLearned) {
+      btnLearned.hidden = !opts.showTodayLearned;
+      if (opts.todayLearnedText) btnLearned.textContent = opts.todayLearnedText;
+    }
   }
 
-  /** v3.4：今日已学单词弹窗 —— 今日新词 / 今日复习，列出单词、含义、语法说明 */
+  /** v3.5：今日已学单词弹窗 —— 今日新词 / 今日复习，列出单词、含义、语法说明；标题带总数 */
   function showTodayLearned(groups) {
     groups = groups || {};
     const newCards = Array.isArray(groups.newCards) ? groups.newCards : [];
     const reviewCards = Array.isArray(groups.reviewCards) ? groups.reviewCards : [];
+    const ids = {};
+    newCards.concat(reviewCards).forEach((c) => { ids[c.id] = 1; });
+    const total = Object.keys(ids).length;
+    $('todayLearnedTitle').textContent = '今日已学单词（' + total + '）';
     const line = (label, value) => '<div class="today-line"><b>' + label + '：</b>' +
       (value ? esc(value) : '<span class="muted">—</span>') + '</div>';
     const item = (c, i) => {
