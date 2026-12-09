@@ -544,8 +544,14 @@ window.ShiciUI = (function () {
     });
 
     $('cardFront').addEventListener('click', (e) => {
-      if (e.target.closest('.feedback-btn') || e.target.closest('.speak-btn')) return;
+      if (e.target.closest('.feedback-btn') || e.target.closest('.speak-btn') || e.target.closest('.card-edit-btn')) return;
       if (H.onFlip) H.onFlip();
+    });
+    // v3.7：学习卡片上的「编辑」按钮 —— 复用添加/编辑弹窗，编辑当前卡片
+    const btnEditReview = $('btnEditReview');
+    if (btnEditReview) btnEditReview.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (H.onEditReview) H.onEditReview();
     });
     $('btnFlipBack').addEventListener('click', () => flipCard(false));
     $('btnNextCard').addEventListener('click', () => H.onNext && H.onNext());

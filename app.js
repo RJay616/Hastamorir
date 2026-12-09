@@ -14,6 +14,7 @@
   let sessionIndex = 0;
   let currentId = null;
   let editingId = null;
+  let editorFromStudy = false;  // v3.7：编辑弹窗从学习卡片打开时，保存后留在学习页
   let searchText = '';
   let filterValue = 'all';
   let wordTab = 'pending';
@@ -475,15 +476,33 @@
     startPhase('newRemain');
   }
 
+  /** v3.7：学习卡片上点「编辑」，复用添加/编辑弹窗编辑当前卡片 */
+  function onEditReview() {
+    if (!currentId) return;
+    const card = getCard(currentId);
+    if (!card) return;
+    editingId = card.id;
+    editorFromStudy = true;
+    U.openEditor(card);
+  }
+
   function onSubmit(values) {
     if (editingId) {
       const now = Date.now();
+      const fromStudy = editorFromStudy;
       cards = cards.map((c) => c.id === editingId ? Object.assign({}, c, values, { updatedAt: now }) : c);
       U.toast('已更新');
       editingId = null;
+      editorFromStudy = false;
       U.closeModal('modalEditor');
       save(); saveLex(); renderAll();
-      onNav('home', { anchor: 'statsGrid' });
+      if (fromStudy) {
+        // v3.7：从学习卡片编辑 —— 保存后留在学习卡片界面，重绘当前卡（会话和进度不变）
+        const updated = getCard(currentId);
+        if (updated) U.setCard(updated, phaseInfo(), R.isNew(updated));
+      } else {
+        onNav('home', { anchor: 'statsGrid' });
+      }
       return;
     }
     // v2.1：新建词库时若已有同名词，先提醒，默认不重复添加
@@ -703,7 +722,8 @@
 
     U.init({
       onSubmit, onDelete, onBatchDelete, onBatchMastered,
-      onEdit: (id) => { editingId = id; U.openEditor(getCard(id)); },
+      onEdit: (id) => { editingId = id; editorFromStudy = false; U.openEditor(getCard(id)); },
+      onEditReview,
       onFlip: () => U.flipCard(settings.autoSpeak, settings.voiceURI),
       onFeedback, onNext, onContinue, onContinueNewWords, onNav, onStat, startPlanNew,
       onShowTodayLearned: () => U.showTodayLearned(todayLearnedGroups()),
