@@ -329,6 +329,9 @@ window.ShiciUI = (function () {
     newCards.concat(reviewCards).forEach((c) => { ids[c.id] = 1; });
     const total = Object.keys(ids).length;
     $('todayLearnedTitle').textContent = '今日已学单词（' + total + '）';
+    // v3.9：顶部概要 —— 新词与复习数量一眼可见
+    const summary = '<div class="today-summary">今日新学 <b>' + newCards.length +
+      '</b> 个 · 今日复习 <b>' + reviewCards.length + '</b> 个</div>';
     const line = (label, value) => '<div class="today-line"><b>' + label + '：</b>' +
       (value ? esc(value) : '<span class="muted">—</span>') + '</div>';
     const item = (c, i) => {
@@ -343,7 +346,7 @@ window.ShiciUI = (function () {
     const group = (title, list) => '<div class="today-group"><div class="today-group-head">' + title +
       '<span>' + list.length + ' 个</span></div>' +
       (list.length ? list.map(item).join('') : '<div class="today-empty">今天这类还没有学习记录</div>') + '</div>';
-    $('todayLearnedList').innerHTML = group('今日新词', newCards) + group('今日复习', reviewCards);
+    $('todayLearnedList').innerHTML = summary + group('今日新词', newCards) + group('今日复习', reviewCards);
     openModal('modalTodayLearned');
   }
 

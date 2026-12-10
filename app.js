@@ -15,6 +15,7 @@
   let currentId = null;
   let editingId = null;
   let editorFromStudy = false;  // v3.7：编辑弹窗从学习卡片打开时，保存后留在学习页
+  let editorWasFlipped = false; // v3.8：从背面点编辑时，保存后仍停在背面
   let searchText = '';
   let filterValue = 'all';
   let wordTab = 'pending';
@@ -153,18 +154,30 @@
     else startPhase('new');
   }
 
-  /** v3.5：今天学过的卡 —— 新词组=今天首次学；复习组=今天复习过（含今天新学后又复习的，可同时出现在两组），按学习时间排序 */
+  /**
+   * v3.9：今日已学单词 —— 明确分成两组，且都完整列出：
+   *   今日新词 = 今天第一次接触的词（firstStudiedAt 在今天）
+   *   今日复习 = 今天做过复习评分的词：以前学过今天复习，或今天新学后又被复习（短间隔回炉/继续复习）
+   * 两张分组互斥地按"首次学习时间"归类主归属，但今天新学后又被复习的词会同时出现在两组，
+   * 让用户既能看到"今天新增了哪些"，也能看到"今天又练了哪些"。总数按 id 去重。
+   */
   function todayLearnedGroups() {
     const today = R.todayStart();
-    const learned = cards.filter((c) => Number(c.lastStudiedAt) >= today);
-    const byTime = (a, b) => Number(a.lastStudiedAt) - Number(b.lastStudiedAt);
-    const newCards = learned.filter((c) => Number(c.firstStudiedAt) >= today).sort(byTime);
+    const byTime = (a, b) => (Number(a.lastStudiedAt) || 0) - (Number(b.lastStudiedAt) || 0);
+    const isToday = (t) => Number(t) >= today;
+    // 今天被学过的词：只要最近一次学习落在今天就算（新学或复习都会刷新 lastStudiedAt）
+    const learned = cards.filter((c) => isToday(c.lastStudiedAt));
+    // 新词组：今天首次学
+    const newCards = learned.filter((c) => isToday(c.firstStudiedAt)).sort(byTime);
+    // 复习组：今天有复习行为——首次学习早于今天，或今天首次学但之后又被复习过（last > first）
     const reviewCards = learned.filter((c) => {
       const first = Number(c.firstStudiedAt) || 0;
       const last = Number(c.lastStudiedAt) || 0;
       return first < today || last > first;
     }).sort(byTime);
-    return { newCards: newCards, reviewCards: reviewCards, total: learned.length };
+    const ids = {};
+    newCards.concat(reviewCards).forEach((c) => { ids[c.id] = 1; });
+    return { newCards, reviewCards, total: Object.keys(ids).length };
   }
 
   /** v3.6：完成页停留期间，定时检查是否有单词到复习时间，有则直接插入继续复习 */
@@ -476,13 +489,14 @@
     startPhase('newRemain');
   }
 
-  /** v3.7：学习卡片上点「编辑」，复用添加/编辑弹窗编辑当前卡片 */
+  /** v3.8：学习卡片背面点「编辑」，复用添加/编辑弹窗编辑当前卡片 */
   function onEditReview() {
     if (!currentId) return;
     const card = getCard(currentId);
     if (!card) return;
     editingId = card.id;
     editorFromStudy = true;
+    editorWasFlipped = U.isFlipped();
     U.openEditor(card);
   }
 
@@ -494,12 +508,17 @@
       U.toast('已更新');
       editingId = null;
       editorFromStudy = false;
+      const wasFlipped = editorWasFlipped;
+      editorWasFlipped = false;
       U.closeModal('modalEditor');
       save(); saveLex(); renderAll();
       if (fromStudy) {
-        // v3.7：从学习卡片编辑 —— 保存后留在学习卡片界面，重绘当前卡（会话和进度不变）
+        // v3.8：从学习卡片背面编辑 —— 保存后重绘当前卡并回到背面（会话和进度不变）
         const updated = getCard(currentId);
-        if (updated) U.setCard(updated, phaseInfo(), R.isNew(updated));
+        if (updated) {
+          U.setCard(updated, phaseInfo(), R.isNew(updated));
+          if (wasFlipped) U.flipCard(false);
+        }
       } else {
         onNav('home', { anchor: 'statsGrid' });
       }
