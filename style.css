@@ -137,7 +137,11 @@ html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
   color: var(--accent); padding: 3px 10px; border-radius: 20px; margin-bottom: 18px; }
 .speak-btn { position: absolute; right: 16px; top: 16px; width: 36px; height: 36px; border-radius: 50%;
   border: 1px solid var(--border); background: var(--bg); font-size: 16px; cursor: pointer; }
-.card-main { font-size: 26px; font-weight: 700; line-height: 1.4; margin: 0; word-break: break-word; }
+/* v3.11：卡片外语词——黑体、纯黑、加粗，字号保持不变 */
+.card-main { font-size: 26px; font-weight: 800; line-height: 1.4; margin: 0; word-break: break-word;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Heiti SC", "Segoe UI", Arial, sans-serif;
+  color: #000; }
+body.dark .card-main { color: #fff; }
 /* v3.8：卡片背面（答案面）单词同行右侧的「编辑」按钮 */
 .card-word-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .card-word-row .card-front-echo { flex: 1 1 auto; min-width: 0; margin: 0; }
@@ -459,7 +463,9 @@ body.dark .article-word.annotated { background: #4a4020; }
 
 /* ================= v1.8 新增样式 ================= */
 /* 复习背面：分块显示含义 / 词形 / 语境 */
-.card-front-echo { margin: 0 0 12px; font-size: 13px; color: var(--text-3); word-break: break-word; }
+.card-front-echo { margin: 0 0 12px; font-size: 13px; font-weight: 800; color: #000; word-break: break-word;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Heiti SC", "Segoe UI", Arial, sans-serif; }
+body.dark .card-front-echo { color: #fff; }
 .answer-block { text-align: left; padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--border); }
 .answer-block:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
 .card-detail { margin: 0; font-size: 13px; line-height: 1.6; color: var(--text); word-break: break-word; white-space: pre-wrap; }
