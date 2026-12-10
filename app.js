@@ -203,8 +203,9 @@
     const doneCount = session.length;
     const canReview = queue.extraCards.length > 0;
     const canNew = queue.newCardsRemain.length > 0;
-    // v3.5：按钮上直接显示今日已学总数
-    const learnedTotal = todayLearnedGroups().total;
+    // v3.10：按钮上显示「今日新词 + 今日复习」相加总数（不去重）
+    const learnedGroups = todayLearnedGroups();
+    const learnedTotal = learnedGroups.newCards.length + learnedGroups.reviewCards.length;
     U.showReviewEmpty({
       emoji: '👍', title: '今日新词与复习已完成',
       desc: canReview || canNew
